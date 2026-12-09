@@ -29,10 +29,13 @@ do
   local entry=Lua51.entry
   local record=entry and entry.registry[M.hull]
   local value=record and record.value
-  local mask=value and M.clock-value.at<=.3 and value.mask or nil
-  local self_bit=bound and bound.id==M.hull and bound.bit or nil
-  local label=M.hp~=nil and tostring(math.floor(M.hp+.5))or '--'
-  local key=table.concat({'ihud_tank',w,h,tostring(M.hull),label,tostring(M.max),tostring(mask),tostring(self_bit),C.scale,Position.x,Position.y,C.alpha},':')
+  local hub=M.hub_vehicle
+  local mask=hub and hub.mask or value and M.clock-value.at<=.3 and value.mask or nil
+  local self_bit=hub and hub.bit or bound and bound.id==M.hull and bound.bit or nil
+  local hp,max=M.hp,M.max
+  if hub then hp,max=hub.hp,hub.max end
+  local label=hp~=nil and tostring(math.floor(hp+.5))or '--'
+  local key=table.concat({'ihud_tank',w,h,tostring(hub and hub.id or M.hull),label,tostring(max),tostring(mask),tostring(self_bit),C.scale,Position.x,Position.y,C.alpha},':')
   if key==M.draw_key then return end
   -- render_view supplies the original transaction/rollback around this call.
   clear()
@@ -67,9 +70,9 @@ do
    panel(up({{sx+2,sy},{sx+sw-2,sy},{sx+sw,sy+2},{sx+sw,sy+sh-2},
     {sx+sw-2,sy+sh},{sx+2,sy+sh},{sx,sy+sh-2},{sx,sy+2}}),c,fill,alpha,1.1)
   end
-  local ratio=M.hp and M.max and M.max>0 and M.hp/M.max or nil
+  local ratio=hp and max and max>0 and hp/max or nil
   -- Use the original stable geometric digits, never our old pixel font.
-  assert(HudNumber.draw(label,x+spec.health_center[1]*s,y+(height-spec.health_center[2])*s,13*s,.9*a,tone(ratio),'center'))
+  HudNumber.draw(label,x+spec.health_center[1]*s,y+(height-spec.health_center[2])*s,13*s,.9*a,tone(ratio),'center')
   M.draw_key=key
  end
  -- No Tank.draw_ring / ammo / reticle calls in the active tank presentation.

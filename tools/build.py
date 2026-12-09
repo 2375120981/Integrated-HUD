@@ -41,8 +41,13 @@ def vehicle_source(mdl_gui=True):
     core = replace(core,
                    "local index=p.name=='hmg_frv'and 53 or p.name=='supply_frv'and 52",
                    "local index=p.wheel_damage_index or(p.name=='hmg_frv'and 53 or p.name=='supply_frv'and 52)")
+    core = replace(core, ' if not session or not peer or not live(worlds,world) or in_session==false then',
+                   ' if live(worlds,world) and M.update_hub_vehicle(session,peer,worlds,world,in_session) then return end\n'
+                   ' if not session or not peer or not live(worlds,world) or in_session==false then')
+    core = replace(core, ' if not M.idle_settled or M.seated or M.hull or FRV.mode or FRV.vehicle or (Tank and Tank.active) then',
+                   ' if not M.idle_settled or M.hub_vehicle or M.seated or M.hull or FRV.mode or FRV.vehicle or (Tank and Tank.active) then')
     extensions = ['driver_own_style', 'driver_seat_acquisition', 'driver_flamer_frv', 'driver_tank_acquisition',
-                  'driver_mech_hud', 'driver_performance', 'driver_visibility']
+                  'driver_mech_hud', 'driver_performance', 'driver_visibility', 'driver_hub_vehicle']
     core = replace(core, '-- Diagnostics attachment API 1.',
                    '\n'.join(read('src/' + n + '.lua') for n in extensions) + '\n-- Diagnostics attachment API 1.')
     if mdl_gui:
@@ -51,9 +56,10 @@ World=setmetatable(drawing.World,{__index=World});Gui=drawing.Gui
 local function V2(x,y)return {x,y}end
 local function V3(x,y,z)return {x,y,z}end
 local function Color(a,r,g,b)return {r,g,b,a}end""")
-        core = replace(core, '-- Diagnostics attachment API 1.', """HudNumber.draw=function(label,x,y,size,a,c,anchor)
+        core = replace(core, '-- Diagnostics attachment API 1.', """local geometry_number=HudNumber.draw
+HudNumber.draw=function(label,x,y,size,a,c,anchor)
  local id=drawing.number(M.gui,label,x,y,size,a,c,anchor)
- if not id then return false end
+ if not id then return geometry_number(label,x,y,size,a,c,anchor)end
  remember('destroy_text',id);return true
 end
 -- Diagnostics attachment API 1.""")
@@ -62,6 +68,7 @@ end
     core = core[:core.index("local old=rawget(_G,'update');")]
     core += '''return {installed=true,update=update,set_views=M.integrated_set_views,weapon_blocked=M.integrated_weapon_blocked,shutdown=function()
  diagnostic_shutdown=true;detach_diagnostics('shutdown')
+ M.release_hub_vehicle()
  surface_reset(call(App.worlds)or{});full_reset()
 end}
 '''
@@ -134,6 +141,7 @@ def main():
         BASE + 'booster_icon': read('src/booster_icon.lua'),
         BASE + 'booster_layout': 'return ' + lua_value(json.loads(read('layout/boosters.json'))),
         BASE + 'booster_images': 'return ' + lua_value({n: BASE + 'img/booster_' + n.lower() for n in json.loads(read('data/booster_icons.json'))['names']}),
+        BASE + 'booster_names': 'return ' + lua_value(json.loads(read('data/booster_icons.json'))['names']),
         BASE + 'network_ping_hud': read('src/network_ping_hud.lua'),
         BASE + 'utf8_text': read('src/utf8_text.lua'),
         BASE + 'mode_images': 'return ' + lua_value({k: BASE + 'img/' + k.lower().replace(' ', '_') for k in json.loads(read('data/weapon_art.json'))['icons']}),
@@ -182,9 +190,10 @@ def main():
               'loader': 'MDL3', 'weapon_reader': 'HD2 Data Hub 0.6 held entity/ammo/heat/reload/charge; unique local carried-slot network binding for settings',
               'chef_required': False, 'hd2data_required': True, 'hd2data_minimum': '0.6.0', 'renderer': 'MDL3.gui api 1', 'mdl_minimum': 'dev43',
               'network_ping_reader': '0.6.9 logic: session/connection gates + HD2Data roster + Network.ping + diagnostics', 'ffi_required': False,
-              'squad_boosters': {'api': 'HD2Data.buffs + players(false)', 'identity': 'peer join', 'healthbar_row': 'validated native player/index', 'candidate_budget_per_update': 24, 'rtt_panel': 'peer-joined teammate icons replace divider', 'native_icon_count': 20, 'native_hud_alignment_verified': json.loads(read('layout/boosters.json')).get('user_verified', False)},
+              'squad_boosters': {'api': 'HD2Data.players(false) and buffs; validated replicated player/booster fallback on December build', 'identity': 'peer join', 'healthbar_row': 'validated native player/index', 'candidate_budget_per_update': 24, 'rtt_panel': 'peer-joined teammate icons replace divider', 'native_icon_count': len(json.loads(read('data/booster_icons.json'))['names']), 'native_hud_alignment_verified': False},
               'charge_hud': {'placement': 'independent inner arc', 'numbers': False, 'runtime_user_verified': True},
               'vehicle_hud_enabled': True, 'mech_hud_enabled': True, 'vehicle_health_text_scale': 1.5, 'vehicle_health_center': 'measured final-size text width; explicit left origin',
+              'vehicle_reader_current_build': 'HD2 Data Hub 0.7 entities, local avatar seat evidence, typed FRV telemetry',
               'flamer_frv': {'front_seats_only': True, 'driver_bit': 2, 'passenger_bit': 4, 'gunner_bit': 1, 'reader_previously_user_verified': True, 'mdl_gui_runtime_verified': False},
               'runtime_verified': False, 'deployed': False, 'boot_override': False,
               'checksum_sidecars': False, 'basic_checks': checks,
@@ -198,7 +207,7 @@ def main():
     assert resource_hash('boot') not in [struct.unpack_from('<Q', patch, 72 + struct.unpack_from('<I', patch, 4)[0] * 32 + i * 80)[0] for i in range(count)]
     manifest = {'Version': 1, 'Guid': '61710665-8698-4f23-bff7-00fbd715b2d8',
                 'Name': '集成HUD MDL ' + VERSION,
-                'Description': '需要 MDL dev43 及 HD2 Data Hub 0.6.0。启用并部署即安装 HUD 核心：武器弹药、热量、蓄力及下挂显示，FRV／坦克／机甲 HUD，小队强化与网络延迟。支持在 MDL 内设置和启停；不包含狙击枪准星修改或独立工具。',
+                'Description': '12 月 8 日游戏版本的载具 HUD 需要 MDL3 dev67 和 HD2 Data Hub 0.7.0。启用并部署即安装 HUD 核心：武器弹药、热量、蓄力及下挂显示，FRV／坦克／机甲 HUD，小队强化与网络延迟。',
                 'Options': []}
     files = {'manifest.json': json.dumps(manifest, ensure_ascii=False, indent=2).encode(),
              '9ba626afa44a3aa3.patch_0': patch,

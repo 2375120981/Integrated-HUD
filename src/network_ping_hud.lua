@@ -5,11 +5,13 @@ local function call(f,...)if type(f)=='function'then local ok,v=pcall(f,...);if 
 local utf8=require('mods/integrated_hud/mdl_gamesession/utf8_text')
 local boosters=require('mods/integrated_hud/mdl_gamesession/booster_data')
 local icon=require('mods/integrated_hud/mdl_gamesession/booster_icon')
-function M.new(E,log)
+function M.new(E,log,shared_identity)
  local reader=require('mods/integrated_hud/mdl_gamesession/network_ping').new(E,log)
+ local identity=shared_identity or require('mods/integrated_hud/mdl_gamesession/squad_identity').new(E,log)
  local c=require('mods/integrated_hud/mdl_gamesession/mdl_canvas').new(70,'reference',log,85)
  local R={};local scale=1;local px,py=0,50;local key=nil;local next_boosters=0;local snapshot=nil;local provider=nil
  local show_latency,show_boosters=true,true
+ local logged_source
  function R.set_content(latency,boosters_on)
   local a,b=latency==true,boosters_on==true
   if b~=show_boosters then snapshot=nil;next_boosters=0 end
@@ -41,17 +43,35 @@ function M.new(E,log)
   if D~=provider then provider=D;snapshot=nil;next_boosters=0 end
   local phase=type(D)=='table'and call(D.mission)
   if snapshot and type(phase)=='table'and(snapshot.epoch~=phase.epoch or snapshot.in_mission~=phase.in_mission)then snapshot=nil;next_boosters=0 end
-  if show_boosters and now>=next_boosters then next_boosters=now+.2;snapshot=boosters.read(D)end
+  if show_boosters and now>=next_boosters then
+   next_boosters=now+.2;snapshot=boosters.read(D,identity,now,false)
+   local source=snapshot and ('roster='..#snapshot.rows..' hub='..tostring(snapshot.hub_available)
+    ..' replicated='..snapshot.native_count)or 'waiting_for_roster'
+   if log and source~=logged_source then log('BOOSTER_DATA '..source)end
+   logged_source=source
+  end
   if type(D)~='table'or call(D.ready)~=true then snapshot=nil end
   local v=show_latency and reader.read(now)or{state=type(D)~='table'and'HUB REQUIRED'or'WAIT HUB',rows={}}
   -- A booster-only list depends on Hub identity, not RTT/session readiness.
-  if show_boosters and snapshot and(not show_latency or v.state~='READY')then
-   local rows={}
-   for _,p in ipairs(snapshot.rows)do if not p.is_local then
-    rows[#rows+1]={peer=p.peer,slot=p.slot,label=p.name or p.peer}
-   end end
-   table.sort(rows,function(a,b)return a.slot<b.slot end)
-   v={state=#rows>0 and'READY'or'SESSION ONLY',rows=rows}
+  if show_boosters and snapshot then
+   local rows,seen,missing={},{},{}
+   if show_latency and v.state=='READY'then
+    for _,r in ipairs(v.rows)do
+     rows[#rows+1]=r
+     local peer=boosters.peer(r.peer);if peer then seen[peer]=true end
+    end
+   end
+   for _,p in ipairs(snapshot.rows)do
+    if not p.is_local and not seen[p.peer]then missing[#missing+1]=p end
+   end
+   table.sort(missing,function(a,b)return a.slot<b.slot end)
+   for _,p in ipairs(missing)do
+    if #rows>=3 then break end
+    rows[#rows+1]={peer=p.peer,label=p.name or p.peer}
+   end
+   if #rows>0 or not show_latency then
+    v={state=#rows>0 and'READY'or'SESSION ONLY',rows=rows,source=v.source}
+   end
   end
   local parts={i18n.code(),screen.w,screen.h,v.state,v.source or'',scale,px,py,tostring(show_latency),tostring(show_boosters)}
   for _,r in ipairs(v.rows)do
@@ -96,7 +116,7 @@ function M.new(E,log)
   end
   c.commit()
  end
- function R.shutdown()reader.shutdown();c.shutdown();key=nil;snapshot=nil;provider=nil end
+ function R.shutdown()reader.shutdown();if not shared_identity then identity.reset()end;c.shutdown();key=nil;snapshot=nil;provider=nil end
  return R
 end
 return M

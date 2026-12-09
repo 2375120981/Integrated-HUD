@@ -22,8 +22,10 @@ do
  FRV.draw=function(...)
   if FRV.profile and FRV.profile.name==spec.name then
    local bound=Lua51.bound_vehicle()
-   if not bound or not FRV.vehicle or bound.id~=FRV.vehicle.goid
-    or(bound.bit~=spec.front_seat_bits[1]and bound.bit~=spec.front_seat_bits[2])then
+   local hub=M.hub_vehicle
+   if (hub and (hub.mounted or hub.bit==spec.gunner_seat_bit))or(not hub and
+    (not bound or not FRV.vehicle or bound.id~=FRV.vehicle.goid
+     or(bound.bit~=spec.front_seat_bits[1]and bound.bit~=spec.front_seat_bits[2])))then
     clear();return
    end
   end

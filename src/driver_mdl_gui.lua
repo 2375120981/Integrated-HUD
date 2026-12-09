@@ -17,6 +17,7 @@ function M.new(log)
  R.Gui.destroy_text=R.Gui.destroy_triangle
  function R.number(c,label,x,y,size,alpha,color,anchor)
   local screen=c and c.screen();if not screen then return false end
+  if not c.has_font()then return false end
   color=color or{255,255,255}
   local height=size*1.5 -- 75% of 0.8.1's 2x health text.
   local align='left'

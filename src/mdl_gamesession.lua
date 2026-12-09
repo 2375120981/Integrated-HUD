@@ -4,6 +4,7 @@ local reader
 local vehicles
 local network_hud
 local booster_hud
+local squad_identity
 local next_booster_error=0
 local next_network_error=0
 local vehicle_views_key=nil
@@ -31,7 +32,7 @@ end
 local function log(s)
  pcall(function()
   local base=os.getenv('APPDATA');if not base then return end
-  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.4.log','a')
+  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.10.log','a')
   if f then f:write(string.format('%.3f %s\n',clock,s));f:close()end
  end)
 end
@@ -76,8 +77,11 @@ local function sync_settings(ctx)
  local blood_boosters=enabled and mode~='仅列表'
  local list_boosters=enabled and mode~='仅血条'
  local latency=settings.network_hud~=false
+ if not squad_identity then
+  squad_identity=require('mods/integrated_hud/mdl_gamesession/squad_identity').new(E,log)
+ end
  if latency or list_boosters then
-  if not network_hud then network_hud=require('mods/integrated_hud/mdl_gamesession/network_ping_hud').new(E,log)end
+  if not network_hud then network_hud=require('mods/integrated_hud/mdl_gamesession/network_ping_hud').new(E,log,squad_identity)end
  elseif network_hud then call(network_hud.shutdown);network_hud=nil end
  if network_hud then
   network_hud.set_content(latency,list_boosters)
@@ -85,7 +89,7 @@ local function sync_settings(ctx)
   network_hud.set_position(position_percent(settings.network_x,0),position_percent(settings.network_y,50))
  end
  if blood_boosters then
-  if not booster_hud then booster_hud=require('mods/integrated_hud/mdl_gamesession/squad_boosters').new(E,log)end
+  if not booster_hud then booster_hud=require('mods/integrated_hud/mdl_gamesession/squad_boosters').new(E,log,squad_identity)end
  elseif booster_hud then call(booster_hud.shutdown);booster_hud=nil end
  weapon_scale=scale_percent(settings.weapon_scale)/100
  ammo_number_scale=scale_percent(settings.ammo_number_scale)/100
@@ -111,10 +115,11 @@ local function stop()
  active_mod=false;stop_weapon();stop_vehicle()
  if booster_hud then call(booster_hud.shutdown);booster_hud=nil end
  if network_hud then call(network_hud.shutdown);network_hud=nil end
+ if squad_identity then squad_identity.reset();squad_identity=nil end
 end
 definition={
- name='集成HUD',version='0.9.4',author='2375120981',
- description='需要 MDL dev43 与 HD2 Data Hub 0.6.0；MDL GUI 绘制全部 HUD，Hub 读取手持武器及弹药。',
+ name='集成HUD',version='0.9.10',author='2375120981',
+ description='需要 MDL3 与 HD2 Data Hub；12 月 8 日游戏版本的载具 HUD 需要 Hub 0.7.0。',
  options={},
  on_enable=function(ctx)
   stop()
@@ -128,7 +133,7 @@ definition={
   end
   definition.options=options.register(ctx)
   active_mod=true;sync_settings(ctx)
-  log('START MDL dev43 GUI; Hub 0.6 weapon identity/ammo; GameSession vehicle and weapon settings')
+  log('START Integrated HUD 0.9.10; full booster icons and replicated squad boosters')
  end,
  on_setting=function(ctx,key,value)
   if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then

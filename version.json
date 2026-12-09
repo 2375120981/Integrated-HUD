@@ -1,13 +1,13 @@
 {
   "name": "集成HUD（Integrated HUD）",
   "slug": "IntegratedHUD",
-  "version": "0.9.4",
+  "version": "0.9.10",
   "mode": "mdl-gamesession",
-  "steam_build": "26568081",
-  "pe_key": "6AF322C1:03382000:6AF2D5E6",
+  "steam_build": "26926980",
+  "pe_key": "6B071448:0356E000:6B06E80F",
   "mdl": "3.0.0-dev.43-preview",
   "hd2data_required": true,
   "chef_required": false,
-  "hd2data_optional_features": [],
+  "hd2data_optional_features": ["entities (required for vehicle HUD on Steam Build 26926980)"],
   "hd2data_minimum": "0.6.0"
 }

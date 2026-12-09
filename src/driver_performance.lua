@@ -30,6 +30,7 @@ do
    or s:find('HUD_ENTER',1,true)or s:find('HUD_EXIT',1,true)
    or s:find('MECH_BIND',1,true)or s:find('MECH_UNBIND',1,true)
    or s:find('BASTION_BIND',1,true)or s:find('entry_mask_confirmed',1,true)
+   or s:find('IHUD_WHEELS',1,true)or s:find('IHUD_TANK_PROBE',1,true)or s:find('IHUD_STORM_HEALTH',1,true)
    or s:find('vehicle_bound_',1,true)or s:find('SHUTDOWN',1,true)then verbose_log(s)end
  end
  verbose_log('IHUD_PERFORMANCE version=0.3.3 tank=hull_and_seats_only ownership_cache_seconds=0.2 logging=lifecycle_and_errors')

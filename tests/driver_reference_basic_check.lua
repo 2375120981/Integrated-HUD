@@ -323,6 +323,139 @@ if WEAPON_RENDER_TEST then
  for _,pool in pairs(pools)do assert(next(pool)==nil,'weapon HUD stayed inside vehicle')end
  weapon_view.value=nil
 end
+if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
+ local old_field,old_info=G.game_object_field,N.object_info
+ local scene={in_mission=true,epoch=30}
+ local pos={x=1,y=2,z=3}
+ local me={entity=59001,is_local=true,life='alive',position=pos}
+ local frv={entity=59002,type='9B2140378640432E',kind='vehicle',life='alive',position=pos,health=1200,health_max=2400}
+ local tank={entity=59003,type='16474112801385B6',kind='vehicle',life='alive',position=pos,health=5000,health_max=8000,
+  weapons={{entity=59004}}}
+ local mech={entity=59005,type='79E4B3D2DA5E45E3',kind='vehicle',life='alive',position=pos,health=950,health_max=1800}
+ local rows={frv}
+ local ref,body_ref,terminal,spawn,new_wheel_band,damage
+ local role=0
+ local unsubscribed=false
+ types[10]='vvhx8ga'
+ fields[10]={[64]={[25]=32767}}
+ fields[100][24]=frv.health
+ fields[100][15]=119
+ G.objects_owned_by=function()return {0,10,100}end
+ G.game_object_field=function(s,id,name)
+  if id==0 and name=='u4d1h9a'then return 10 end
+  if id==10 then
+   if name=='isxcmda'then return ref end
+   if name=='pgqdzdb'then return body_ref end
+   if name=='network_mask'then return motion and 255 or 0 end
+   if name=='terminal_interact'then return terminal end
+   if name=='gz3n3yj'then return {'00000000'..role..'0000000'}end
+  end
+  if id==100 and name=='b93vtpd'then return new_wheel_band end
+  return old_field(s,id,name)
+ end
+ N.object_info=function(t)
+  if t=='vvhx8ga'then return {fields={{id=0xd49efb40},{id='9256767e'},{id='b2205a6e'},{id='eef04e89'},{id='20efbed4'},{id='6ff0e58a'}}}end
+  if t=='3LHk6DNB'then return {fields={[10]={id='9ddf0683'},[15]={id='788b9753'},
+    [24]={id='cb0453ea'},[28]={id='9d550ad3'},[55]={id='da1ad977'}}}end
+  return old_info(t)
+ end
+ env.HD2Data={
+  ready=function()return true end,build=function()return {build='dump20261208'}end,
+  mission=function()return scene end,player=function()return me end,entities=function()return rows end,
+  on=function(name,callback)
+   if name=='entity_damaged'then
+    damage=callback
+    return {unsubscribe=function()damage=nil end}
+   end
+   assert(name=='entity_spawned');spawn=callback
+   return {unsubscribe=function()unsubscribed=true end}
+  end,
+ }
+ local function drawn()
+  for _,pool in pairs(pools)do if next(pool)then return true end end
+  return false
+ end
+ motion=true
+ env.update(.1);assert(not drawn(),'standing beside a vehicle enabled the HUD')
+ motion=false;body_ref=100
+ fields[100][64]={[28]=255,[55]=0}
+ env.update(.1);assert(drawn()and result.weapon_blocked(),'Hub FRV and local driver did not bind')
+ check_view_switch('FRV')
+ before=created;frv.health=1100;fields[100][24]=1100
+ env.update(.1);assert(created>before,'Hub FRV health update did not redraw')
+ before=created;fields[100][64][28]=252
+ env.update(.1);assert(created>before,'shifted nested wheel band did not update wheel HUD')
+ before=created;fields[100][64][55]=16384
+ env.update(.1);assert(created>before,'shifted detachment flag did not update wheel HUD')
+ body_ref=nil
+ assert(spawn,'vehicle identity events not subscribed')
+ spawn({entity_id=frv.entity,type=frv.type,network_id=100})
+ fields[100][64][28]=nil;fields[100][10]=1500;new_wheel_band=243
+ before=created
+ env.update(.1);assert(created>before,'Hub network link or named wheel field fallback failed on max HP mismatch')
+ -- The seat can point at a gun. The only local typed hull of the only live
+ -- matching Hub model still supplies wheel data, including compound fields.
+ frv.entity=59012
+ types[98]='frv_turret';body_ref=98
+ fields[100][64][28]={'00000000000000fc'}
+ env.update(.1)
+ before=created;fields[100][64][28]={'00000000000000f0'}
+ env.update(.1);assert(created>before,'wrong seat reference blocked compound wheel state from the local hull')
+ body_ref=nil;rows={frv,tank}
+ env.update(.1);assert(not drawn(),'ambiguous nearby vehicle was shown')
+ motion=true;me.weapon={entity=59004}
+ env.update(.1);assert(drawn()and result.weapon_blocked(),'exact mounted weapon did not identify tank')
+ check_view_switch('TANK')
+ me.weapon={entity=59006}
+ rows={tank,{entity=59006,type='1FA1F596769225C2',kind='sentry',life='alive',position=pos}}
+ tank.weapons=nil
+ env.update(.1);assert(drawn()and result.weapon_blocked(),'standalone Bastion cannon did not identify nearby tank')
+ types[300]='tank';fields[300]={[15]=8000,[22]=14,[30]=4900,[56]={298,299}}
+ motion=false;me.weapon=nil;body_ref=300;rows={}
+ MDL_VEHICLE_FONT_AVAILABLE=false
+ env.update(.1);assert(drawn()and result.weapon_blocked(),'tank seat reference did not recover missing Hub row')
+ MDL_VEHICLE_FONT_AVAILABLE=true
+ -- Hub does not publish Storm in entities(). Resolve its public world unit
+ -- while seated and hide the HUD on a confirmed on-foot exit.
+ local storm_unit={}
+ sr.Unit={alive=function(unit)return unit==storm_unit end,num_scene_graph_items=function()return 2 end,
+  world_position=function()return pos end}
+ W.units_by_resource=function(world,resource)
+  assert(world==world_main)
+  if resource=='b0c9faf4af8903f9'then return {storm_unit}end
+ end
+ types[301]='seqbw5e'
+ fields[301]={[14]=9600,[15]=0,[22]=14,[30]=7500}
+ body_ref=301;role=0
+ env.update(.1);assert(not drawn(),'nearby Storm accepted stale hull reference while on foot')
+ role=2
+ env.update(.1);assert(drawn()and MDL_VEHICLE_LAST_TEXT=='7500','occupied Storm did not display health from its own network layout')
+ fields[301][30]=6100
+ env.update(.1);assert(MDL_VEHICLE_LAST_TEXT=='6100','Storm network health did not update')
+ types[301]=nil;body_ref=nil
+ assert(damage,'Storm damage fallback was not subscribed while seated')
+ damage({entity_id=59016,type='B0C9FAF4AF8903F9',health=5800,max_health=9600,
+  entity={is_valid=function()return true end,position=function()return pos end}})
+ env.update(.1);assert(MDL_VEHICLE_LAST_TEXT=='5800','Storm health did not recover through identified damage event')
+ role=0;motion=true
+ env.update(.1);assert(not drawn()and not damage,'Storm HUD or damage subscription survived leaving the seat')
+ W.units_by_resource=nil
+ body_ref=nil
+ motion=false;me.weapon=nil;rows={mech}
+ env.update(.1);assert(drawn()and result.weapon_blocked(),'Hub mech did not draw')
+ check_view_switch('MECH')
+ mech.health=nil;mech.health_max=nil
+ env.update(.1);assert(drawn(),'unknown mech health hid the entire HUD')
+ terminal=100;env.update(.1);assert(not drawn(),'terminal interaction was mistaken for a seat')
+ terminal=nil;env.update(.1);assert(drawn(),'HUD did not resume on re-entry')
+ scene.in_mission=false;env.update(.1);assert(not drawn()and not result.weapon_blocked(),'mission exit retained a vehicle')
+ env.shutdown();assert(unsubscribed,'vehicle identity subscription survived shutdown')
+ measurements.hub_december_frv_tank_mech_and_cleanup=true
+ measurements.hub_frv_shifted_wheel_fields_and_tank_hull_fallback=true
+ measurements.hub_vehicle_network_id_named_wheels_and_separate_bastion_gun=true
+ measurements.hub_storm_world_and_frv_compound_wheels=true
+ measurements.storm_requires_active_role_and_reads_native_or_event_health=true
+end
 env.shutdown()
 local checks={original_core_attaches=true,original_non_main_world_selected=true,original_frv_draws=true,
  original_cache_reuses_primitives=true,original_health_redraw=true,original_exit_clears=true,captured_supply_rear_entries_and_local_highlight=true,final_tank_style=STYLE_SOURCE~=nil,

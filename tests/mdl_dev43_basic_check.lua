@@ -422,6 +422,14 @@ assert(#names==4 and names[1]:find('hellpodspaceoptimization',1,true)
 native_index[bp4]=native_index[bp2];boosters.update(bt+2.1)
 assert(count('image')==1,'duplicate native index must hide teammate icons')
 boosters.shutdown();assert(count()==0)
+booster_provider.build=function()return{build='dump20261208'}end
+buffs.players[2].slot=3 -- independent Hub samplers briefly disagree on slot
+boosters=env.require(B..'squad_boosters').new(E)
+boosters.update(bt+3)
+names=image_names(45)
+assert(#names==4 and names[1]:find('combatdrugs',1,true)and names[3]:find('stamina',1,true),
+ 'December squad-slot fallback or peer join did not recover teammate boosters')
+boosters.shutdown();assert(count()==0)
 -- RTT comparison path has no native scan and joins by peer, not RTT/Hub order.
 local function forbidden()error('RTT booster attempted native scan')end
 E.Network=setmetatable({},{__index=function()return forbidden end})
@@ -435,6 +443,11 @@ ping.update(0);names=image_names(70)
 assert(#names==3 and names[1]:find('combatdrugs',1,true)and names[2]:find('stamina',1,true)
  and names[3]:find('hellpodspaceoptimization',1,true),'RTT boosters not joined to displayed peers')
 assert(count('line')==0,'RTT divider was not replaced')
+local full_roster=net.rows
+net.rows={full_roster[1]}
+ping.update(.05)
+assert(#image_names(70)==3,'RTT-only subset dropped Hub teammates with boosters')
+net.rows=full_roster
 local icon_before=nil
 for _,c in ipairs(canvases)do if c.opts.layer==70 then for _,i in ipairs(c.items)do
  if i.kind=='image'and not icon_before then icon_before=i.args end
@@ -454,6 +467,39 @@ ping.set_content(false,false);ping.update(.17);assert(count()==0,'both columns o
 ping.set_content(false,true);ping.update(.18);assert(#image_names(70)==3,'list did not restore after hiding')
 booster_ready=false;ping.update(.4);assert(count('image')==0,'Hub shutdown left RTT boosters visible')
 ping.shutdown();assert(count()==0)
+do
+ -- The December Hub profile rejects its expanded booster table. Both views
+ -- must still use the replicated player field, including the three new icons.
+ booster_ready=true
+ booster_provider.buffs=function()return {error='buffs unavailable for this build'}end
+ E.Network={peer_id=function()return bp3 end,game_session=function()return 7 end,
+  object_info=function()return {fields={{id='b03b8bce'},{id='3b12bd49',type=1,bits=5}}}end}
+ local equipped={[11]=21,[12]=22,[13]=1,[14]=23}
+ E.GameSession={in_session=function(s)return s==7 end,objects_owned_by=function(_,p)return {ids[p]}end,
+  game_object_exists=function(_,id)return owner[id]~=nil end,
+  game_object_is_type=function(_,id,t)return owner[id]~=nil and t=='un6y1d'end,
+  game_object_owner=function(_,id)return owner[id]end,
+  game_object_field=function(_,id,f)
+   if f=='booster'then return equipped[id]end
+   assert(f=='index');return native_index[owner[id]]
+  end}
+ native_index[bp4]=1
+ local shared=env.require(B..'squad_identity').new(E)
+ boosters=env.require(B..'squad_boosters').new(E,nil,shared)
+ ping=env.require(B..'network_ping_hud').new(E,nil,shared)
+ ping.set_content(false,true)
+ for _,t in ipairs({20,22.1,22.4})do boosters.update(t);ping.update(t)end
+ local a,b=image_names(45),image_names(70)
+ assert(#a==4 and #b==3,'replicated squad boosters missing from either HUD')
+ assert(b[1]:find('freesupplyfrv',1,true)and b[2]:find('freegunnerfrv',1,true)
+  and b[3]:find('freeincineratorfrv',1,true),'new FRV booster IDs were swapped or omitted')
+ owner[11]=bp4
+ boosters.update(24.5);ping.update(24.5)
+ b=image_names(70)
+ assert(#b==2 and not table.concat(b):find('freesupplyfrv',1,true),'obsolete player binding leaked a booster')
+ boosters.shutdown();ping.shutdown();shared.reset()
+ assert(count()==0)
+end
 -- MDL three-way choice routes blood-bar/list renderers independently of RTT.
 local panel_live,blood_live=false,false;local shown_latency,shown_list=nil,nil
 local function noop()end

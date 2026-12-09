@@ -3,22 +3,22 @@ local M={}
 local function call(f,...)if type(f)=='function'then local ok,a=pcall(f,...);if ok then return a end end end
 local data=require('mods/integrated_hud/mdl_gamesession/booster_data')
 local icon=require('mods/integrated_hud/mdl_gamesession/booster_icon')
-function M.new(E,log)
+function M.new(E,log,shared_identity)
  local cfg=require('mods/integrated_hud/mdl_gamesession/booster_layout')
- local identity=require('mods/integrated_hud/mdl_gamesession/squad_identity').new(E,log)
+ local identity=shared_identity or require('mods/integrated_hud/mdl_gamesession/squad_identity').new(E,log)
  local c=require('mods/integrated_hud/mdl_gamesession/mdl_canvas').new(45,'reference',log,88)
  local R={};local next_read=0;local provider=nil;local epoch=nil;local rows={};local key=nil;local logged=nil
- local function clear()rows={};key=nil;identity.reset();c.clear();c.commit()end
+ local function clear()rows={};key=nil;if not shared_identity then identity.reset()end;c.clear();c.commit()end
  local function read(D,now)
-  local snapshot=data.read(D);if not snapshot then return nil end
+  local snapshot=data.read(D,identity,now,true);if not snapshot then return nil end
   local local_player=snapshot.local_player;local remotes={}
-  local native=identity.read(snapshot.rows,now)
-  if native then
+  local native=snapshot.indexes
+  if native or snapshot.native_build then
    for _,p in ipairs(snapshot.rows)do
-    p.native_index=native[p.peer]
+    p.native_index=native and native[p.peer]or nil
     if not p.is_local then remotes[#remotes+1]=p end
    end
-   table.sort(remotes,function(a,b)return a.native_index>b.native_index end)
+   table.sort(remotes,function(a,b)return (a.native_index or a.slot)>(b.native_index or b.slot)end)
   end
   local out={}
   for i,p in ipairs(remotes)do
@@ -58,7 +58,7 @@ function M.new(E,log)
   end
   c.commit()
  end
- function R.shutdown()identity.reset();rows={};key=nil;provider=nil;epoch=nil;c.shutdown()end
+ function R.shutdown()if not shared_identity then identity.reset()end;rows={};key=nil;provider=nil;epoch=nil;c.shutdown()end
  return R
 end
 return M

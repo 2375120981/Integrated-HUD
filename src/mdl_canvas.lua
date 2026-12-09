@@ -28,6 +28,7 @@ function M.new(layer,units,log,text_layer)
  end
  function R.screen()if ensure()then return shapes:screen()end end
  function R.measure(s,size)if ensure()then return texts:measure(s,size)end end
+ function R.has_font()if ensure()then local st=texts:status();return not st or st.font~=false end end
  function R.add(kind,...)
   serial=serial+1;records[serial]={kind=kind,args={...}};order[#order+1]=serial;dirty=true
   return serial

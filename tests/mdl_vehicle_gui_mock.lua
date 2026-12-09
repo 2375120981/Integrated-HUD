@@ -16,12 +16,13 @@ env.MDL3={gui={api=1,canvas=function(opts)
  local c={}
  function c:screen()return {w=1920,h=1080}end
  function c:measure(text,size)return #text*size*.6 end
- function c:status()return {font=true}end
+ function c:status()return {font=MDL_VEHICLE_FONT_AVAILABLE~=false}end
  function c:begin()self.pending={}end
  function c:triangle(x1,y1,x2,y2,x3,y3,col)
   self.pending[#self.pending+1]={{x1,0,1080-y1},{x2,0,1080-y2},{x3,0,1080-y3},{col[4]or 255,col[1],col[2],col[3]}}
  end
  function c:text(label,x,y,options)
+  MDL_VEHICLE_LAST_TEXT=label
   local size=options.size;local width=#label*size*.6
   local x0=options.align=='center'and x-width/2 or x
   local yy=1080-y;local col=options.color

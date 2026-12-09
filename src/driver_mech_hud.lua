@@ -14,19 +14,21 @@ do
   return c
  end
  local function tone(r)
+  if not r then return {110,114,113}end
   if r<=.25 then return {226,52,40}elseif r<=.5 then return {232,120,52}elseif r<=.75 then return {236,190,72}end
   return {218,222,219}
  end
  HudViews.MECH=function(w,h)
-  local v=snapshot;if not v then return end
-  local key=table.concat({'ihud_mech_total',w,h,v.id,v.hp,v.max,Position.x,Position.y,Position.scale,C.alpha},':')
+  local v=M.hub_vehicle or snapshot;if not v then return end
+  local key=table.concat({'ihud_mech_total',w,h,v.id,tostring(v.hp),tostring(v.max),Position.x,Position.y,Position.scale,C.alpha},':')
   if key==M.draw_key then return end
   clear() -- original render_view transaction owns replacement and rollback
   local ds=math.min(w/1920,h/1080);local s=ds*Position.scale
   local x=w*Position.x-style.canvas[1]/2*s;local y=h*(1-Position.y)-H/2*s
   x=math.max(8*ds,math.min(w-style.canvas[1]*s-8*ds,x));y=math.max(8*ds,math.min(h-H*s-8*ds,y))
-  local ratio=math.max(0,math.min(1,v.hp/v.max));local c=tone(ratio);local a=C.alpha
-  local fill=ratio>.75 and .07 or .18
+  local ratio=v.hp and v.max and math.max(0,math.min(1,v.hp/v.max))or nil
+  local c=tone(ratio);local a=C.alpha
+  local fill=(not ratio or ratio>.75)and .07 or .18
   local dark={math.floor(c[1]*fill),math.floor(c[2]*fill),math.floor(c[3]*fill)}
   -- Offline ear-clipped triangles fill the concave silhouette without bridging
   -- the gaps under the arms or between the legs.
@@ -41,8 +43,8 @@ do
    FRV.path(points,x,y,s,.9,.75*a,c,false)
   end
   local cy=y+(H-style.health_center[2])*s;local size=style.health_size*s
-  local number=tostring(math.floor(v.hp+.5))
-  assert(HudNumber.draw(number,x+style.health_center[1]*s,cy,size,.9*a,c,'center'))
+  local number=v.hp and tostring(math.floor(v.hp+.5))or '--'
+  HudNumber.draw(number,x+style.health_center[1]*s,cy,size,.9*a,c,'center')
   M.draw_key=key
  end
  -- Check the local avatar/body relation before the weaker seat-mask lane.

@@ -1,5 +1,31 @@
 # 集成HUD（Integrated HUD）
 
+## 0.9.10 强化资源同步
+
+同步当前游戏的 23 个强化图标，包含补给、机枪和喷火 FRV。12 月 8 日版本的 HD2 Data Hub 0.7.0 无法读取扩展后的强化表。此时本模组通过玩家网络对象的 `booster` 字段读取强化，按玩家身份关联血条和延迟列表。组队显示与血条行序待实机确认。
+
+## 0.9.9 风暴漩涡显示与血量
+
+风暴漩涡 HUD 需要有效的本地座位角色。车体血量按风暴漩涡自己的网络类型和字段读取，暂时无法定位网络车体时可使用同车的 Hub 受伤事件。日志 `IHUD_STORM_HEALTH` 记录实际数据来源。
+
+## 0.9.8 风暴漩涡坦克与 FRV 轮胎
+
+Hub 0.7.0 的载具列表缺少风暴漩涡。乘车时可按风暴漩涡的游戏资源识别当前车体。FRV 轮胎支持网络复合字段，也可从已确认的车体单位或同车型的唯一自有车体补取读数。
+
+## 0.9.7 载具读取
+
+FRV 可用 Hub 的生成事件将车体实体关联到网络对象。轮胎独立读取同步的损伤档位和脱落状态，兼容具名字段回退。坦克可从独立同步的堡垒炮位识别相邻车体。载具排查日志包含 `IHUD_WHEELS` 和 `IHUD_TANK_PROBE`。
+
+## 0.9.6 载具与队友强化修复
+
+- FRV 通过本地乘员的车体引用定位车身，再根据当前网络字段声明读取四轮的损伤档位和脱落状态。
+- 坦克优先使用 Hub，缺少 Hub 车体记录时可使用本地乘员引用验证过的坦克车体。
+- 队友强化按 peer 关联。血条旁优先用原生玩家行号，12 月 8 日版本在原生行号不可用时按小队槽位显示。延迟列表也显示 Hub 已确认但暂时没有延迟读数的队友。
+
+## 0.9.5 载具适配
+
+Steam Build **26926980**（12 月 8 日游戏更新）请使用 **MDL3 dev67 和 HD2 Data Hub 0.7.0**。载具身份与车体血量使用 Hub 的 `entities()`。本地座位仍由持用挂载武器或角色网络状态确认，FRV 轮胎只在车体类型和网络字段校验通过时显示读数。缺失的血量显示 `--`。本版本的载具适配已通过 Lua 5.1 离线回归，游戏内效果待确认。
+
 ## 翻译贡献 / Contributing translations
 
 欢迎为模组设置与玩家面板提交翻译。**完整模板：[locales/en.json](locales/en.json)**；简体中文示例：[locales/zh-CN.json](locales/zh-CN.json)。
@@ -39,7 +65,7 @@ Fork this repository, add the translation on your branch, and submit a pull requ
 
 The language setting currently cycles through **Follow MDL** (default), **Simplified Chinese**, **English**, and **Russian**. In Follow MDL mode, unsupported languages fall back to English. If detection is unavailable or throws an error, the last valid language in this runtime is retained; English is used if none has been resolved yet. This interface covers runtime settings and player-panel text, not the standalone sniper tool, mod-manager installation options, or weapon ammunition abbreviations.
 
-当前版本：**0.9.4**。武器身份、弹药、热量和换弹状态改用 HD2 Data Hub；全部 HUD、数字和文字改用 MDL3.gui 和游戏菜单字体。载具数据及武器功能模式／射速保留经过约束的 GameSession 补充读取。保留独立开关、缩放、延迟面板位置。内侧蓄力圆弧已通过用户实机验证，整合包已通过基本构建检查。血条旁的队友强化仍有错位反馈，列表中的玩家／强化对应正常。
+当前版本：**0.9.10**。武器身份、弹药、热量和换弹状态由 HD2 Data Hub 读取，全部 HUD 通过 MDL3.gui 绘制。武器功能模式和射速通过 GameSession 补充读取。
 
 ## 已知问题
 
@@ -47,7 +73,7 @@ The language setting currently cycles through **Follow MDL** (default), **Simpli
 
 ## 功能
 
-- **小队强化图标**：调用 Hub `D.buffs()`，按 peer 与 `D.players(false)` 的成员逐人关联，包含自己；显示在彩色玩家标签左上方，避开麦克风。使用从当前游戏原生矢量资源转换的 20 种图标；确认未携带强化时绘制空心六边形，未取得成员数据时留空，未知强化显示带问号的轮廓。提供独立 MDL 开关，换场景或停用时清理。
+- **小队强化图标**：按 peer 将 Hub 强化快照或游戏同步的玩家强化与基础名单对应。使用从当前游戏资源转换的 23 个图标。确认未携带强化时绘制空心六边形，未取得成员数据时留空。
 
 - **武器 HUD**：准星右侧外侧圆弧显示弹匣余量或热量；弹匣武器下方显示“弹匣内余量 / 备用弹匣量”，热量武器显示百分比，换弹期间继续显示当前读取到的弹药／热量数据，不推算换弹进度。
 - **蓄力进度**：蓄力时在弹药／热量圆弧内侧显示独立青色圆弧，不显示蓄力数字，不改变外圈和原有弹药／热量数字。直接读取 Hub 的 `weapon.charge` 或 `heat.charge`，热量型另检查 `heat.charging`；取消或发射后隐藏内圈；换弹不再强制隐藏，蓄力内圈仍由实际蓄力数据决定。加速步枪、磁轨炮、纪元、类星体与新星已参与实机验证；磁轨炮 0.7 平台保留真实比例，不将其强制归一为满圈。两圈随武器 HUD 整体缩放。
@@ -130,7 +156,7 @@ MDL 设置中新增“弹药数字大小”滑动条：50%–150%，默认 100%�
 
 狙击枪原生准星修改、启用／恢复启动任务和独立工具已从主包移除。升级时先在管理器停用并移除旧包，再导入新包部署，避免旧的一次性任务残留。本版不会修改或恢复此前已修改的游戏准星数据。
 
-本地游戏资源版本为 Steam Build **26568081**。本次仅调整安装包和构建资源记录；不代表已验证更新后的 MDL、Hub 和全部 HUD 接口兼容性。
+0.9.4 的构建资源来自 Steam Build **26568081**。0.9.5 的构建资源来自 Steam Build **26926980**。
 
 ## 沿用的0.5.5修复
 
@@ -140,11 +166,11 @@ MDL 设置中新增“弹药数字大小”滑动条：50%–150%，默认 100%�
 
 ## 前置与安装
 
-需要 **MDL3 dev43 或更高版本**，并为武器 HUD／网络延迟启用 **HD2 Data Hub 0.6.0 或更高版本**。本次构建资源来自 Steam Build **26568081**，游戏更新后的实机兼容性待确认。仅载具 HUD 的数据读取不依赖 Hub，但绘制仍需新版 MDL GUI。
+12 月 8 日游戏版本需要 **MDL3 dev67 和 HD2 Data Hub 0.7.0**。旧游戏构建保留 MDL dev43 与 Hub 0.6 的支持路径。
 
 MDL3 作者：M!ni$try0fSc!eиce。请前往 [MDL3 官方发布页](https://ayakamods.com/mods/mdl3-preview-%E9%BA%A6%E5%BD%93%E5%8A%B33-%E9%A2%84%E8%A7%88%E7%89%88%EF%BC%81.5710/) 阅读安装说明及条款并下载依赖。本仓库和构建包不附带 MDL3、HD2 Data Hub 或 Chef 加载器。
 
-关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.4.zip` 并部署。启用 MDL3 dev43 和 HD2 Data Hub 0.6.0；此版武器 HUD 也依赖 Hub。首次部署图片资源后重启游戏。本版新增强化图标图片，升级后也需重启加载。之后可通过 MDL 启停本模组。
+关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.10.zip` 并部署。12 月 8 日游戏版本启用 MDL3 dev67 和 HD2 Data Hub 0.7.0。部署后重启游戏，之后可通过 MDL 启停本模组。
 
 HUD不覆盖游戏 boot，不调用 FFI，也不需要玩家安装 Python 或外部采样器。安装包不含准星数据修改任务或独立工具。
 
@@ -164,7 +190,7 @@ python tools/build.py --game-root "D:\steam\steamapps\common\Helldivers 2"
 
 ## 日志与目录
 
-武器日志：`%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.4.log`。
+模组日志存放在 `%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.10.log`。载具读取日志位于同目录的 `driver_hud_lua51.log`。
 
 载具日志：同目录的 `driver_hud_lua51.log`；旧 `IntegratedHUD-Narrow200-learned.txt` 仅读取模式值和射速设置，新版不再保存手持识别学习缓存。
 
