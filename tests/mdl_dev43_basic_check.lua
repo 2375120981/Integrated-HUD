@@ -335,7 +335,7 @@ overrides[B..'reader']={new=function()return{reset=function()end,read=function()
 overrides['mods/integrated_hud/driver_reference/driver_core']=function()return{
  update=function()vehicle_updates=vehicle_updates+1 end,weapon_blocked=function()return weapon_blocked end,
  set_views=function(_,_,_,style)vehicle_style=style end,shutdown=function()vehicle_stops=vehicle_stops+1 end}end
-local mod=env.require(B..'main');local ctx={settings={booster_hud=false,network_hud=false}}
+local mod=env.require(B..'main');local ctx={settings={booster_hud=false,network_hud=false,third_person_reticle=false}}
 mod.on_enable(ctx);cursor=false;mod.on_update(ctx,.1);assert(reads==1 and vehicle_updates==1 and count()>0)
 assert(vehicle_style=='silhouette','existing settings did not default to silhouettes')
 ctx.settings.vehicle_style='血条';mod.on_setting(ctx,'vehicle_style','血条')
@@ -348,6 +348,63 @@ weapon_blocked=true;mod.on_update(ctx,.1);assert(count()==0 and vehicle_stops==0
 weapon_blocked=false;mod.on_update(ctx,.1);assert(count()>0,'disabled vehicle views blocked passenger weapon HUD')
 ctx.settings.weapon_hud=false;mod.on_setting(ctx,'weapon_hud',false);assert(count()==0)
 mod.on_disable();assert(vehicle_stops==1 and count()==0)
+do
+ local color,outlined,visibility=0,false,0
+ local me={peer='1111111111111111',entity=12,life='alive',position={x=0,y=0},weapon={entity=42}}
+ local aim={weapon=42,aiming=true,camera={x=-2,y=0},forward={x=1,y=0},screen={x=980,y=510,depth=5}}
+ local scene={in_mission=true,epoch=3}
+ local shot={entity=42,hash='a4eff4fa'}
+ local previous_hub,previous_os,previous_io=env.HD2Data,env.os,env.io
+ env.HD2Data={ready=function()return true end,mission=function()return scene end,
+  player=function()return me end,aim=function()return aim end}
+ env.os={getenv=function()return 'profile'end}
+ env.io={open=function(path,mode)
+  assert(path=='profile/Arrowhead/Helldivers2/saves/1111111111111111_user_settings.config'and mode=='r')
+  return{read=function()return 'reticle_color = '..color..'\nreticle_outline = '..tostring(outlined)
+   ..'\nhud_scale = 1\nhud_crosshair = '..visibility end,
+   close=function()end}
+ end}
+ local reticle=env.require(B..'third_person_reticle').new()
+ reticle.update(shot,0,false)
+ assert(count('rect')==1 and count('line')==24,'confirmed third-person sniper did not show a reticle')
+ local colors={{255,255,0},{0,255,0},{255,0,0}}
+ for i=1,#colors do
+  color=i;reticle.update(shot,i,false)
+  for _,c in ipairs(canvases)do for _,item in ipairs(c.items)do
+   if item.kind=='line'then
+    local ink=item.args[6];local expected=colors[i]
+    assert(ink[1]==expected[1]and ink[2]==expected[2]and ink[3]==expected[3],'game reticle preset did not follow the profile')
+   end
+  end end
+ end
+ outlined=true;reticle.update(shot,4,false)
+ assert(count('line')==48 and count('rect')==2,'game reticle outline preference was ignored')
+ aim.camera.x=-.15;reticle.update(shot,4.1,false);assert(count()==0,'scope view got a third-person reticle')
+ aim.camera.x=-2;aim.aiming=false;reticle.update(shot,4.2,false)
+ assert(count('line')==48 and count('rect')==2,'third-person idle cleared the reticle')
+ aim.frozen=true;shot.state='WAIT AMMO';reticle.update(shot,4.25,false)
+ assert(count('line')==48 and count('rect')==2,'reload or frozen aim data cleared the reticle')
+ reticle.update({entity=42,state='WAIT AMMO'},4.26,false)
+ assert(count('rect')==2,'ammo identity polling cleared a proven held weapon')
+ aim.camera=nil;reticle.update(shot,4.3,false)
+ assert(count('rect')==2,'brief third-person camera gap cleared the reticle')
+ aim.camera={x=-2,y=0};aim.frozen=false
+ aim.aiming=true;shot.hash='7bfb2e06';reticle.update(shot,4.3,false);assert(count()==0,'weapon with a native reticle got an overlay')
+ shot.hash='6cc38f79';aim.weapon=99;reticle.update(shot,4.4,false)
+ assert(count('rect')==2 and count('line')==0,'stale aim snapshot drew a ring or hid the center point')
+ aim.weapon=42;reticle.update(shot,4.5,false);assert(count()>0,'eligible weapon failed to restore reticle')
+ me.weapon.entity=43;reticle.update(shot,4.51,false)
+ assert(count()==0,'weapon switch retained the previous rifle reticle')
+ me.weapon.entity=42;reticle.update(shot,4.52,false)
+ assert(count()>0,'switching back to an eligible rifle did not restore the reticle')
+ reticle.update(shot,4.6,true);assert(count()==0,'menu or vehicle gate did not clear reticle')
+ visibility=1;aim.aiming=false;reticle.update(shot,5,false);assert(count()==0,'dynamic mode showed an idle reticle')
+ aim.aiming=true;reticle.update(shot,5.1,false);assert(count()>0,'dynamic mode hid third-person aiming')
+ visibility=2;reticle.update(shot,5.6,false);assert(count()==0,'game hidden mode was ignored')
+ visibility=0;aim.aiming=false;reticle.update(shot,6.2,false);assert(count()>0,'always visible mode did not restore the idle reticle')
+ scene.in_mission=false;reticle.update(shot,6.3,false);assert(count()==0,'reticle appeared outside mission')
+ reticle.shutdown();env.HD2Data,env.os,env.io=previous_hub,previous_os,previous_io
+end
 -- Booster provider: join shuffled arrays by peer; keep self on its own row.
 local bp1,bp2,bp3='1111111111111111','2222222222222222','3333333333333333'
 local squad={{peer=bp3,slot=2,is_local=true,name='Self'},
@@ -554,7 +611,15 @@ assert(#fallback==0,'registered options duplicated in native menu')
 local n=0;for id,spec in pairs(specs)do
  n=n+1;assert(spec.mod_id==B..'main'and type(spec.mod)=='function'and spec.mod()=='Integrated HUD','public settings split into different groups')
 end
-assert(n==14,'incomplete public options menu')
+assert(n==15,'incomplete public options menu')
+local reticle_id='integrated_hud.third_person_reticle'
+assert(specs[reticle_id].default==true and settings.read(migrated).third_person_reticle==true,
+ 'fresh settings did not enable the third-person reticle by default')
+public_values[reticle_id]=nil
+migrated.settings.third_person_reticle=false
+settings.register(migrated)
+assert(public_values[reticle_id]==false and settings.read(migrated).third_person_reticle==false,
+ 'existing disabled reticle preference was overwritten')
 local style_spec=specs['integrated_hud.vehicle_style']
 assert(style_spec.default==1 and #style_spec.choices==2 and style_spec.choices[2]()=='Health bars')
 menu.set('integrated_hud.vehicle_style',2)

@@ -3,6 +3,8 @@
   "strings": {
     "options.weapon_hud.label": "Weapon HUD",
     "options.weapon_hud.description": "Ammo, heat and a separate charge arc. After toggling in a mission, firing may be needed to refresh the state.",
+    "options.third_person_reticle.label": "Third-person reticle for scoped rifles",
+    "options.third_person_reticle.description": "Adds a third-person reticle to selected rifles that lack one. Follows the game's reticle visibility, color, and outline settings.",
     "options.frv_hud.label": "FRV HUD",
     "options.frv_hud.description": "After toggling in a mission, entering or exiting a vehicle may be needed to refresh the state.",
     "options.tank_hud.label": "Tank HUD",

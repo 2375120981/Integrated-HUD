@@ -129,6 +129,7 @@ def main():
     sources = {
         entry: read('src/mdl_gamesession.lua'),
         BASE + 'hud_options': read('src/hud_options.lua'),
+        BASE + 'third_person_reticle': read('src/third_person_reticle.lua'),
         BASE + 'hub_build': read('src/hub_build.lua'),
         BASE + 'localization': read('src/localization.lua'),
         BASE + 'locale_data': compile_locales(ROOT),
@@ -213,7 +214,7 @@ def main():
     assert resource_hash('boot') not in [struct.unpack_from('<Q', patch, 72 + struct.unpack_from('<I', patch, 4)[0] * 32 + i * 80)[0] for i in range(count)]
     manifest = {'Version': 1, 'Guid': '61710665-8698-4f23-bff7-00fbd715b2d8',
                 'Name': '集成HUD MDL ' + VERSION,
-                'Description': '12 月 11 日游戏版本需要 MDL3 dev70 和 HD2 Data Hub 0.7.5。载具 HUD 可切换剪影和血条，包含 FRV 四轮血量、武器 HUD、小队强化与网络延迟。',
+                'Description': '12 月 11 日游戏版本需要 MDL3 dev70 和 HD2 Data Hub 0.7.5。包括武器 HUD、可选第三人称准星补画、载具剪影和血条、小队强化与网络延迟。',
                 'Options': []}
     files = {'manifest.json': json.dumps(manifest, ensure_ascii=False, indent=2).encode(),
              '9ba626afa44a3aa3.patch_0': patch,

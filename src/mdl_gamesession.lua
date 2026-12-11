@@ -1,6 +1,8 @@
 -- HD2-Addon: mods/integrated_hud/mdl_gamesession/main
 -- MDL lifecycle/GUI; Hub supplies weapon identity, ammo, heat and reload state.
 local reader
+local reticle
+local show_weapon=true
 local vehicles
 local network_hud
 local booster_hud
@@ -32,7 +34,7 @@ end
 local function log(s)
  pcall(function()
   local base=os.getenv('APPDATA');if not base then return end
-  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.15.log','a')
+  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.17.log','a')
   if f then f:write(string.format('%.3f %s\n',clock,s));f:close()end
  end)
 end
@@ -53,8 +55,10 @@ local function frame(dt)
  end
  if not reader then return end
  local v=reader.read(clock)
- if vehicles and call(vehicles.weapon_blocked)==true then if weapon_view then weapon_view.hide()end;return end
- if E.Window and call(E.Window.show_cursor)==true then if weapon_view then weapon_view.hide()end;return end
+ local blocked=(vehicles and call(vehicles.weapon_blocked)==true)or(E.Window and call(E.Window.show_cursor)==true)
+ if reticle then reticle.update(v,clock,blocked)end
+ if blocked then if weapon_view then weapon_view.hide()end;return end
+ if not show_weapon then return end
  local key=table.concat({v.state,tostring(v.entity),v.kind or'',tostring(v.rounds),tostring(v.mags),tostring(v.heat_percent),v.mode or'',v.rpm or''},'/')
  if key~=last_log and clock>=next_log then last_log=key;next_log=clock+.5;log('WEAPON '..key)end
  if not weapon_view then weapon_view=require('mods/integrated_hud/mdl_gamesession/weapon_view').new(log)end
@@ -93,7 +97,12 @@ local function sync_settings(ctx)
  elseif booster_hud then call(booster_hud.shutdown);booster_hud=nil end
  weapon_scale=scale_percent(settings.weapon_scale)/100
  ammo_number_scale=scale_percent(settings.ammo_number_scale)/100
- if settings.weapon_hud~=false then
+ if settings.third_person_reticle==true then
+  if not reticle then reticle=require('mods/integrated_hud/mdl_gamesession/third_person_reticle').new(log)end
+ elseif reticle then call(reticle.shutdown);reticle=nil end
+ show_weapon=settings.weapon_hud~=false
+ if not show_weapon and weapon_view then call(weapon_view.shutdown);weapon_view=nil end
+ if show_weapon or reticle then
   if not reader then
    reader=require('mods/integrated_hud/mdl_gamesession/reader').new(E,log)
    reader.reset()
@@ -114,12 +123,13 @@ local function sync_settings(ctx)
 end
 local function stop()
  active_mod=false;stop_weapon();stop_vehicle()
+ if reticle then call(reticle.shutdown);reticle=nil end
  if booster_hud then call(booster_hud.shutdown);booster_hud=nil end
  if network_hud then call(network_hud.shutdown);network_hud=nil end
  if squad_identity then squad_identity.reset();squad_identity=nil end
 end
 definition={
- name='集成HUD',version='0.9.15',author='2375120981',
+ name='集成HUD',version='0.9.17',author='2375120981',
  description='12 月 11 日游戏版本需要 MDL3 dev70 与 HD2 Data Hub 0.7.5。',
  options={},
  on_enable=function(ctx)
@@ -134,10 +144,10 @@ definition={
   end
   definition.options=options.register(ctx)
   active_mod=true;sync_settings(ctx)
-  log('START Integrated HUD 0.9.15; repositioned vehicle health bars')
+  log('START Integrated HUD 0.9.17; persistent third-person reticle')
  end,
  on_setting=function(ctx,key,value)
-  if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='vehicle_style'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then
+  if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='third_person_reticle'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='vehicle_style'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then
    sync_settings(ctx);log('SETTING '..key..'='..tostring(value))
   end
  end,
@@ -145,7 +155,11 @@ definition={
   if not active_mod then return end
   sync_settings(ctx)
   local ok,err=pcall(frame,dt)
-  if not ok then if weapon_view then call(weapon_view.shutdown);weapon_view=nil end;if clock>=next_error then next_error=clock+5;log('ERROR '..tostring(err))end end
+  if not ok then
+   if weapon_view then call(weapon_view.shutdown);weapon_view=nil end
+   if reticle then call(reticle.hide)end
+   if clock>=next_error then next_error=clock+5;log('ERROR '..tostring(err))end
+  end
  end,
  on_disable=function()stop();log('STOP')end
 }

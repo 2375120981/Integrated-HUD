@@ -3,6 +3,8 @@
   "strings": {
     "options.weapon_hud.label": "HUD оружия",
     "options.weapon_hud.description": "Боезапас, нагрев и отдельная дуга заряда. После переключения в миссии может потребоваться сделать выстрел для обновления состояния.",
+    "options.third_person_reticle.label": "Прицел от третьего лица",
+    "options.third_person_reticle.description": "Добавляет прицел от третьего лица выбранным винтовкам. Видимость, цвет и контур соответствуют настройкам игры.",
     "options.frv_hud.label": "HUD МТР",
     "options.frv_hud.description": "После переключения в миссии для обновления состояния может потребоваться сесть в транспорт или выйти из него.",
     "options.tank_hud.label": "HUD танка",

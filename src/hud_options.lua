@@ -7,6 +7,7 @@ local CHOICES={'仅血条','仅列表','血条+列表'}
 local SPECS={
  {key='language',type='choice',default=1,choices={'auto','zh-CN','en','ru-RU'},choice_keys={'language.auto','language.zh-CN','language.en','language.ru-RU'},native_choices={'跟随 MDL','简体中文','English','Русский'}},
  {key='weapon_hud',type='toggle',default=true,legacy=true},
+ {key='third_person_reticle',type='toggle',default=true},
  {key='frv_hud',type='toggle',default=true,legacy=true},
  {key='tank_hud',type='toggle',default=true,legacy=true},
  {key='mech_hud',type='toggle',default=true,legacy=true},
@@ -61,7 +62,7 @@ function M.new(log)
    local ok=api and call(api.register_option,id,public)==true
    if ok then
     registered[spec.key]=id
-    if spec.legacy and saved.options_menu_migrated_v1~=true and existing==nil then
+    if existing==nil and (spec.key=='third_person_reticle'or spec.legacy and saved.options_menu_migrated_v1~=true)then
      local old=value(spec,saved[spec.key])
      if old~=nil and call(api.set,id,old)~=true then migrated=false end
     end

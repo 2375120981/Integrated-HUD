@@ -76,8 +76,9 @@ function M.new(E,log)
   -- Do not retain a different weapon across an empty/changing Hub snapshot.
   local v={state='READY',entity=w.entity,mode='',rpm='',safety=''}
   local extra=details.read(w.entity,now,me)
+  v.hash=extra and extra.hash
   if extra and extra.underbarrel_active then
-   if type(extra.underbarrel_ammo)~='table'then return{state='WAIT UNDERBARREL',entity=w.entity}end
+   if type(extra.underbarrel_ammo)~='table'then v.state='WAIT UNDERBARREL';return v end
    -- Local replacement only: never mutate the Hub snapshot or held identity.
    w=extra.underbarrel_ammo
   end
@@ -94,24 +95,22 @@ function M.new(E,log)
   if w.ammo_type==nil and w.slot=='support'and(w.backpack_fed==true or connected_support)then
    local pack=connected_pack and deposit or(w.backpack_fed==true and(deposit or(not ambiguous and bp)))
    local count,maximum=pack and pack.count,pack and pack.max
-   if not finite(count)or not finite(maximum)or count<0 or maximum<=0 or count>maximum then
-    return{state='WAIT BACKPACK',entity=w.entity}
-   end
+   if not finite(count)or not finite(maximum)or count<0 or maximum<=0 or count>maximum then v.state='WAIT BACKPACK';return v end
    v.kind='ammo';v.backpack_direct=true
    v.rounds=math.floor(count+.5);v.capacity=maximum;v.ratio=clamp(count/maximum)
   elseif w.ammo_type=='heat'then
    local h=w.heat
-   if type(h)~='table'then return{state='WAIT HEAT',entity=w.entity}end
+   if type(h)~='table'then v.state='WAIT HEAT';return v end
    local ratio=finite(h.frac)and h.frac or(finite(h.value)and finite(h.max)and h.max>0 and h.value/h.max)
-   if not finite(ratio)then return{state='WAIT HEAT',entity=w.entity}end
+   if not finite(ratio)then v.state='WAIT HEAT';return v end
    v.kind='heat';v.ratio=clamp(ratio);v.heat_percent=math.floor(v.ratio*100+.5)
    v.overheated=h.locked==true or(finite(h.value)and finite(h.overheat)and h.value>=h.overheat)or false
   elseif w.ammo_type=='magazine'or w.ammo_type=='rounds'then
-   if not finite(w.rounds)or not finite(w.capacity)or w.rounds<0 or w.capacity<=0 then return{state='WAIT AMMO',entity=w.entity}end
+   if not finite(w.rounds)or not finite(w.capacity)or w.rounds<0 or w.capacity<=0 then v.state='WAIT AMMO';return v end
    v.kind='ammo';v.rounds=math.floor(w.rounds+.5);v.capacity=w.capacity;v.ratio=clamp(w.rounds/w.capacity)
    v.mags=finite(w.mags)and math.max(0,math.floor(w.mags+.5))or nil
-  else return{state='UNSUPPORTED AMMO',entity=w.entity}end
-  if extra then v.mode,v.rpm,v.safety=extra.mode or'',extra.rpm or'',extra.safety or'';v.hash=extra.hash end
+  else v.state='UNSUPPORTED AMMO';return v end
+  if extra then v.mode,v.rpm,v.safety=extra.mode or'',extra.rpm or'',extra.safety or'' end
   if v.kind=='ammo'and not(extra and extra.underbarrel_active)and not v.backpack_direct and(w.backpack_fed==true or fed_entities[w.entity])and not finite(w.mags_backpack)then
    local count=bp and bp.count
    if not finite(count)and deposit then count=deposit.count end
