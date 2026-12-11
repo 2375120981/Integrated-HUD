@@ -2,9 +2,9 @@
 -- carried objects in the authoritative inventory slot. Never choose HUD ammo.
 local M={}
 local SLOT={primary=1,secondary=2,support=3}
--- Both Railgun and Epoch use the support slot; override the learned seed.
+-- Known loadout slots also cover weapons missing a learned slot seed.
 local OVERRIDE={cfaa9ddc=1,['9c06f074']=1,cd0e4b4a=1,['3244dc49']=1,['8fcdd35c']=1,['656d507b']=3,
- ['26acc614']=3,['314a1bf5']=3}
+ ['26acc614']=3,['314a1bf5']=3,['9c2e7f43']=3,b3246bb7=3}
 local UNDERBARREL={['3244dc49']='16425925',['8fcdd35c']='da0f356e',cd0e4b4a='2166c7a1'}
 local function call(f,...)if type(f)=='function'then local ok,a=pcall(f,...);if ok then return a end end end
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<1e9 end

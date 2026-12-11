@@ -1,5 +1,5 @@
--- Only these weapon types have no native third-person reticle.
-local supported={a4eff4fa=true,['30294946']=true,b697955d=true,['6cc38f79']=true}
+local supported={a4eff4fa='third',['30294946']='third',b697955d='third',['6cc38f79']='third',
+ ['9c2e7f43']='first',['6b47e064']='first',b3246bb7='first',['15f1a9f0']='first'}
 -- Reticle Color under Accessibility, in the order stored in the game profile.
 local palette={[0]={255,255,255,255},{255,255,0,255},{0,255,0,255},{255,0,0,255}}
 local visibility_modes={[0]='visible',[1]='dynamic',[2]='hidden'}
@@ -58,7 +58,7 @@ function M.new(log)
  local dir=base and base..'/Arrowhead/Helldivers2'
  local R={};local peer,ink,outline,scale,visibility,style,reported
  local next_settings=0;local key
- local provider,epoch,avatar,last_third,weapon,eligible
+ local provider,epoch,avatar,last_third,weapon,reticle_view
  function R.hide()
   if key then c.shutdown();key=nil end
  end
@@ -72,17 +72,19 @@ function M.new(log)
   if type(me)~='table'or me.life~='alive'then last_third=nil;R.hide();return end
   if provider~=D or epoch~=mission.epoch or avatar~=me.entity then
    provider,epoch,avatar,last_third=D,mission.epoch,me.entity,nil
-   weapon,eligible=nil,nil
+   weapon,reticle_view=nil,nil
   end
   local held=type(me.weapon)=='table'and me.weapon.entity or nil
-  if held~=weapon then weapon,eligible=held,nil end
-  if held and v and v.entity==held and v.hash~=nil then eligible=supported[v.hash]==true end
+  if held~=weapon then weapon,reticle_view=held,nil end
+  if held and v and v.entity==held and v.hash~=nil then reticle_view=supported[v.hash]end
   local view=view_mode(aim,me)
   if view=='third'then last_third=now
   elseif view=='first'or type(aim)=='table'and aim.aiming==true then last_third=nil end
+  local aiming=type(aim)=='table'and aim.aiming==true
+  if reticle_view=='first'then
+   if view~='first'or not aiming or aim.weapon~=weapon then R.hide();return end
   -- A short camera gap during a third-person animation is not a scope change.
-  if not last_third or now-last_third>.25 then R.hide();return end
-  if not eligible then R.hide();return end
+  elseif reticle_view~='third'or not last_third or now-last_third>.25 then R.hide();return end
   local after=call(D.mission)
   if rawget(_G,'HD2Data')~=D or type(after)~='table'or after.in_mission~=true
    or after.epoch~=mission.epoch then R.hide();return end
@@ -93,15 +95,15 @@ function M.new(log)
    if log and reported~=status then log('RETICLE '..status)end
    reported=status
   end
-  if not ink or visibility=='hidden'
-   or visibility=='dynamic'and(type(aim)~='table'or aim.aiming~=true)then R.hide();return end
+  if not ink or visibility=='hidden'or visibility=='dynamic'and not aiming then R.hide();return end
   local screen=c.screen()
   if not screen then R.hide();return end
   local cx,cy=screen.w/2,screen.h/2
   local point=type(aim)=='table'and (aim.weapon==nil or aim.weapon==weapon)and aim.screen
   local x,y
-  if type(point)=='table'and finite(point.x)and finite(point.y)and finite(point.depth)
-   and point.depth>0 and point.x>=0 and point.x<=screen.w and point.y>=0 and point.y<=screen.h then
+  if type(point)=='table'and finite(point.x)and finite(point.y)
+   and (point.depth==nil or finite(point.depth)and point.depth>0)
+   and point.x>=0 and point.x<=screen.w and point.y>=0 and point.y<=screen.h then
    x,y=math.floor(point.x+.5),math.floor(screen.h-point.y+.5)
   end
   local s=math.min(screen.w/1920,screen.h/1080)*scale
@@ -127,7 +129,7 @@ function M.new(log)
  function R.shutdown()
   c.shutdown();key=nil;peer=nil;next_settings=0
   provider,epoch,avatar,last_third=nil,nil,nil,nil
-  weapon,eligible=nil,nil
+  weapon,reticle_view=nil,nil
  end
  return R
 end

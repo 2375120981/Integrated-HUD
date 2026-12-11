@@ -61,6 +61,15 @@ owned={201,202};types[202]=t.name;detail.reset()
 assert(detail.read(4194505,1,identity)==nil,'ambiguous local carried weapons guessed a mode')
 owned={201,203};detail.reset();assert(detail.read(4194505,2,identity).mode=='FLAK'and gone_type_reads==0,'gone object reached type/field reads')
 assert(#checked>0)
+do
+ local saved_type=types[201]
+ types[201]=assert(type_by_hash['9c2e7f43']).name
+ owned={201}
+ local mgx=env.require(B..'weapon_details').new(E)
+ local selected=mgx.read(4194506,0,{peer=identity.peer,weapon={entity=4194506,slot='support',rounds=5}})
+ assert(selected and selected.hash=='9c2e7f43','Bullet Storm could not bind to the support weapon slot')
+ types[201]=saved_type
+end
 -- Both charged weapons must bind to the support slot.
 owned={201}
 local function charged_weapon(hash,slot,fm)
@@ -94,6 +103,12 @@ for i,rpm in ipairs({160,240,320})do
  for j=0,12 do result=detail.read(identity.weapon.entity,6+i+j*.2,identity);if result then break end end
  assert(result and result.hash=='6b47e064'and result.rpm==rpm..' RPM','belt grenade RPM missing or stale')
 end
+for _,hash in ipairs({'b3246bb7','15f1a9f0'})do
+ types[201]=assert(type_by_hash[hash]).name;detail.reset()
+ local result=detail.read(identity.weapon.entity,13,identity)
+ assert(result and result.hash==hash,'first-person reticle weapon could not bind as connected support')
+end
+types[201]=belt_type.name
 owned={201,202};types[202]=belt_type.name;detail.reset()
 assert(detail.read(identity.weapon.entity,20,identity)==nil,'ambiguous belt objects guessed RPM')
 owned={201};identity.loadout.support.held=false;detail.reset()
@@ -403,6 +418,56 @@ do
  visibility=2;reticle.update(shot,5.6,false);assert(count()==0,'game hidden mode was ignored')
  visibility=0;aim.aiming=false;reticle.update(shot,6.2,false);assert(count()>0,'always visible mode did not restore the idle reticle')
  scene.in_mission=false;reticle.update(shot,6.3,false);assert(count()==0,'reticle appeared outside mission')
+ scene.in_mission=true;scene.epoch=4
+ local storm={entity=43,hash='9c2e7f43'}
+ me.weapon.entity=43;aim.weapon=43;aim.aiming=true
+ reticle.update(storm,7,false);assert(count()==0,'Bullet Storm replaced its third-person reticle')
+ aim.camera.x=.15;aim.aiming=false
+ reticle.update(storm,7.1,false);assert(count()==0,'Bullet Storm reticle appeared outside ADS')
+ aim.aiming=true
+ reticle.update(storm,7.2,false)
+ assert(count('rect')==2 and count('line')==48,'Bullet Storm did not draw its dot and floating ring')
+ local function ring_center()
+  local left,right,top,bottom=math.huge,-math.huge,math.huge,-math.huge
+  for _,c in ipairs(canvases)do for _,item in ipairs(c.items)do
+   if item.kind=='line'then
+    local x1,y1,x2,y2=unpack(item.args)
+    left,right=math.min(left,x1,x2),math.max(right,x1,x2)
+    top,bottom=math.min(top,y1,y2),math.max(bottom,y1,y2)
+   end
+  end end
+  return (left+right)/2,(top+bottom)/2
+ end
+ for _,c in ipairs(canvases)do for _,item in ipairs(c.items)do
+  if item.kind=='rect'then
+   local x,y,w,h,color=unpack(item.args)
+   assert(x+w/2==960 and y+h/2==540,'Bullet Storm dot did not use the screen center')
+   if w==2 then assert(color[1]==255 and color[2]==0 and color[3]==0,'Bullet Storm dot ignored the selected color')end
+  end
+ end end
+ local ring_x,ring_y=ring_center()
+ assert(ring_x==980 and ring_y==570,'ring did not follow the Y-up aim projection')
+ aim.screen={x=1015,y=520};reticle.update(storm,7.3,false)
+ ring_x,ring_y=ring_center()
+ assert(ring_x==1015 and ring_y==560,'floating ring did not move with the aiming point')
+ aim.screen={x=1015,y=520,depth=-1};reticle.update(storm,7.4,false)
+ assert(count('rect')==2 and count('line')==0,'invalid projection should keep the fixed dot only')
+ aim.screen={x=980,y=510,depth=5}
+ visibility=1;reticle.update(storm,7.6,false)
+ assert(count('rect')==2,'dynamic visibility did not display the Bullet Storm aiming dot')
+ visibility=2;reticle.update(storm,8.2,false);assert(count()==0,'Bullet Storm ignored the hidden setting')
+ visibility=0;aim.weapon=999;reticle.update(storm,8.8,false)
+ assert(count()==0,'an unrelated aim snapshot drew the Bullet Storm dot')
+ aim.weapon=43;reticle.update(storm,8.9,false);assert(count('rect')==2)
+ aim.camera.x=-2;reticle.update(storm,9,false);assert(count()==0,'leaving first person retained the Bullet Storm dot')
+ for i,hash in ipairs({'6b47e064','b3246bb7','15f1a9f0'})do
+  local held={entity=43+i,hash=hash}
+  me.weapon.entity,aim.weapon=held.entity,held.entity
+  aim.camera.x=.15;reticle.update(held,9+i,false)
+  assert(count('rect')==2 and count('line')==48,'missing first-person dot or ring: '..hash)
+  aim.camera.x=-2;reticle.update(held,9+i+.1,false)
+  assert(count()==0,'new weapon drew a third-person overlay: '..hash)
+ end
  reticle.shutdown();env.HD2Data,env.os,env.io=previous_hub,previous_os,previous_io
 end
 -- Booster provider: join shuffled arrays by peer; keep self on its own row.

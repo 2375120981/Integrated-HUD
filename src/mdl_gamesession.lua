@@ -34,7 +34,7 @@ end
 local function log(s)
  pcall(function()
   local base=os.getenv('APPDATA');if not base then return end
-  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.17.log','a')
+  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.19.log','a')
   if f then f:write(string.format('%.3f %s\n',clock,s));f:close()end
  end)
 end
@@ -129,7 +129,7 @@ local function stop()
  if squad_identity then squad_identity.reset();squad_identity=nil end
 end
 definition={
- name='集成HUD',version='0.9.17',author='2375120981',
+ name='集成HUD',version='0.9.19',author='2375120981',
  description='12 月 11 日游戏版本需要 MDL3 dev70 与 HD2 Data Hub 0.7.5。',
  options={},
  on_enable=function(ctx)
@@ -144,7 +144,7 @@ definition={
   end
   definition.options=options.register(ctx)
   active_mod=true;sync_settings(ctx)
-  log('START Integrated HUD 0.9.17; persistent third-person reticle')
+  log('START Integrated HUD 0.9.19; first-person dot and floating ring for four support weapons')
  end,
  on_setting=function(ctx,key,value)
   if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='third_person_reticle'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='vehicle_style'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then

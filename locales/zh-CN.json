@@ -3,8 +3,8 @@
   "strings": {
     "options.weapon_hud.label": "武器 HUD",
     "options.weapon_hud.description": "包含弹药、热量与独立蓄力圆弧。局内热切换后可能需要武器开火刷新状态。",
-    "options.third_person_reticle.label": "第三人称准星补画",
-    "options.third_person_reticle.description": "为默认没有准星的指定武器补画第三人称准星，跟随游戏的准星可见性、颜色和描边设置。",
+    "options.third_person_reticle.label": "准星补画",
+    "options.third_person_reticle.description": "为指定武器补画第三人称或第一人称准星，跟随游戏的准星可见性、颜色和描边设置。",
     "options.frv_hud.label": "FRV HUD",
     "options.frv_hud.description": "局内热切换后可能需要上下车刷新状态。",
     "options.tank_hud.label": "坦克 HUD",
