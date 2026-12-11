@@ -1,10 +1,12 @@
 -- The December game build changed the player-to-avatar network field and
 -- avatar type. Use public Hub entity snapshots for vehicle identity and HP.
 ;(function()
+ local builds=require('mods/integrated_hud/mdl_gamesession/hub_build')
+ local bastion,bastion_network='16474112801385b6','gy7kqp'
  local storm='b0c9faf4af8903f9'
  local storm_network='seqbw5e'
  local extra_types={
-  ['16474112801385b6']='TANK',['b0c9faf4af8903f9']='TANK',
+  [bastion]='TANK',[storm]='TANK',
   ['79e4b3d2da5e45e3']='MECH',['bf4167fd26917ab1']='MECH',
   ['c2d449ecf7facab1']='MECH',['7b2326f6fd9c8069']='MECH',['35dbf54f016f3624']='MECH',
  }
@@ -24,6 +26,7 @@
  local tank_diagnostic
  local hull_schemas={}
  local tank_search={}
+ local bastion_search,bastion_seat_index={},nil
  local frv_search={}
  local storm_search={}
  local original_field_hash=hash_of_field
@@ -39,6 +42,7 @@
   tank_diagnostic=nil
   hull_schemas={}
   tank_search={}
+  bastion_search,bastion_seat_index={},nil
   frv_search={}
   storm_search={}
  end
@@ -110,11 +114,6 @@
  end
  reset_network()
  next_probe=0
- local function is_december(D)
-  local info=call(D.build)
-  return type(info)=='table'and (info.key=='6B071448:0356E000:6B06E80F'
-   or info.build=='dump20261208' or tonumber(info.build)==26926980)
- end
  local function local_avatar(session,peer)
   local link=entity_links[avatar_id]
   if link and link.epoch==epoch and valid_goid(session,link.id)
@@ -356,7 +355,7 @@
    if not integer(mask,15)then mask=nested[22]or f[22]end
   end
   if FRV.body_valid(hp,max)then v.hp,v.max=hp,max;v.health_source='network' end
-  if integer(mask,15)then v.mask=mask;v.bit=Lua51.only_seat_bit(mask,'TANK')end
+  if integer(mask,15)then v.mask=mask end
  end
  local function frv_schema(p,session,id)
   local known=call(GS.game_object_is_type,session,id,p.t)==true
@@ -379,7 +378,7 @@
   hull_schemas[key]=indexes
   return indexes
  end
- local function wheel_bands(value)
+ local function packed_word(value)
   -- Compound network fields can expose their first word as a hex string.
   if type(value)=='table'then value=value[1]end
   if type(value)=='string'then
@@ -387,9 +386,43 @@
    if not hex:match('^%x+$')or #hex>16 then return end
    value=tonumber(hex:sub(-8),16)
   end
-  return Lua51.wheel_bands(value)
+  return value
  end
- local function frv_unit_ref(v,world,session)
+ local wheel_hashes={'fed0a478','f3cb00ad','c6bf05a9','f12186b7'} -- LF, RF, LR, RR
+ local function frv_zones(D,v,network)
+  if type(D.zones)~='function'then return network,0 end
+  local zones=call(D.zones,v.id)
+  local data={precision='HUB_ZONES',hp={},max={},damage={}}
+  local seen,count={},0
+  for _,z in pairs(type(zones)=='table'and zones or {})do
+   local index=type(z)=='table'and z.index
+   local i=integer(index,3)and index+1 or nil
+   if i then
+    local hash=integer(z.hash,4294967295)and string.format('%08x',z.hash)
+     or type(z.hash)=='string'and z.hash:lower():gsub('^0x','')
+    if hash==wheel_hashes[i]then
+     if seen[i]then
+      if data.hp[i]~=nil then count=count-1 end
+      data.hp[i],data.max[i],data.damage[i]=nil,nil,nil
+     else
+      seen[i]=true
+      local hp=z.health
+      if z.destroyed==true and type(hp)=='number'and hp<=0 and hp>-math.huge then hp=0 end
+      if FRV.body_valid(hp,z.max)then
+       data.hp[i],data.max[i]=hp,z.max
+       if hp==0 and z.destroyed==true then data.damage[i]=2 end
+       count=count+1
+      end
+     end
+    end
+   end
+  end
+  for i,damage in pairs(network and network.damage or {})do
+   if damage==2 then data.damage[i]=2 end
+  end
+  return data,count
+ end
+ local function vehicle_unit_ref(v,world,session)
   local found,count=nil,0
   for _,unit in pairs(resource_units(v.resource,world))do
    count=count+1;if count>16 then return end
@@ -402,6 +435,63 @@
    end
   end
   return found
+ end
+ local function bastion_body(session,id)
+  return session and valid_goid(session,id)and call(GS.game_object_is_type,session,id,bastion_network)==true
+ end
+ local function owned_bastion(v,session,peer,rows)
+  if not peer then return end
+  local count=0
+  for _,row in ipairs(rows)do
+   if type(row)=='table'and type(row.type)=='string'and row.type:lower()==v.resource
+    and row.life~='dead'and row.health~=0 then count=count+1 end
+  end
+  if count~=1 then return end
+  local owned=call(GS.objects_owned_by,session,peer)
+  local checked,found=0,nil
+  for _,id in pairs(type(owned)=='table'and owned or {})do
+   checked=checked+1;if checked>512 then return end
+   if bastion_body(session,id)then
+    if found and found~=id then return end
+    found=id
+   end
+  end
+  return found
+ end
+ local function find_bastion_body(v,session,peer,refs,rows,world)
+  if not session then return end
+  if bastion_body(session,v.network_id)then return v.network_id end
+  local body
+  for _,id in ipairs(refs)do
+   if bastion_body(session,id)then
+    if body and body~=id then return end
+    body=id
+   end
+  end
+  if body then return body end
+  if bastion_search.entity~=v.id or M.clock>=bastion_search.due then
+   local id=vehicle_unit_ref(v,world,session)
+   if not bastion_body(session,id)then id=owned_bastion(v,session,peer,rows)end
+   bastion_search={entity=v.id,id=id,due=M.clock+.4}
+  end
+  if bastion_body(session,bastion_search.id)then return bastion_search.id end
+ end
+ local function bastion_seats(session,id)
+  if not bastion_seat_index then
+   local info=call(Net.object_info,bastion_network)
+   for i,row in pairs(type(info)=='table'and type(info.fields)=='table'and info.fields or {})do
+    if integer(i,128)and i>0 and hash_of_field(row)=='788b9753'then bastion_seat_index=i;break end
+   end
+  end
+  local i=bastion_seat_index
+  if not i then return end
+  local mask=packed_word(call(GS.game_object_field,session,id,'n5jmvf'))
+  if integer(mask,15)then return mask end
+  local f=sample(session,id)
+  local nested=type(f)=='table'and type(f[64])=='table'and packed_word(f[64][i])
+  if integer(nested,15)then return nested end
+  local flat=type(f)=='table'and packed_word(f[i])
+  if integer(flat,15)then return flat end
  end
  local function owned_frv_ref(v,session,peer,rows)
   local count=0
@@ -440,14 +530,14 @@
      if f[i]~=nil then return f[i]end
      return call(GS.game_object_field,session,id,frv_field_names[hash])
     end
-    local q=wheel_bands(read('9d550ad3'))
+    local q=Lua51.wheel_bands(packed_word(read('9d550ad3')))
     -- Named and batched reads of a compound field can return different shapes.
-    if not q then q=wheel_bands(call(GS.game_object_field,session,id,frv_field_names['9d550ad3']))end
-    if q then
-     local p=v.profile
-     local detach_index=p.wheel_damage_index or (p.name=='supply_frv'and 52 or 53)
-     local damage=Lua51.wheel_damage(p,{[detach_index]=read('da1ad977')})
-     local mask=read('788b9753')
+    if not q then q=Lua51.wheel_bands(packed_word(call(GS.game_object_field,session,id,frv_field_names['9d550ad3'])))end
+    local p=v.profile
+    local detach_index=p.wheel_damage_index or (p.name=='supply_frv'and 52 or 53)
+    local damage=Lua51.wheel_damage(p,{[detach_index]=packed_word(read('da1ad977'))})
+    local mask=read('788b9753')
+    if q or damage or integer(mask,255)then
      v.mask=integer(mask,255)and mask or nil
      v.bit=v.mask and Lua51.only_seat_bit(v.mask,'FRV',p)or nil
      if v.hp==nil then
@@ -486,7 +576,19 @@
    if mask and mask~=15 and f[30]>0 and not storm_body(session,id)then return id,f,mask end
   end
  end
- local function apply_vehicle(v,session,refs,tank_id,tank_fields,tank_mask)
+ local function tank_seat(v,previous,role)
+  if v.mounted then return 2 end
+  local mask=v.mask
+  local role_bit=role==2 and 1 or role==4 and 2 or nil
+  if role_bit and (mask==nil or Lua51.seat_occupied(mask,role_bit))then return role_bit end
+  if previous and previous.bit and mask~=nil then
+   if Lua51.seat_occupied(mask,previous.bit)then return previous.bit end
+   local changed=Lua51.new_seat_bit(previous.mask,mask,'TANK')
+   if changed then return changed end
+  end
+  return Lua51.only_seat_bit(mask,'TANK')
+ end
+ local function apply_vehicle(D,v,session,refs,role)
   if not v then if M.hub_vehicle then reset_vehicle()end;return end
   if M.hub_vehicle and M.hub_vehicle.id~=v.id then reset_vehicle()end
   if not M.hub_vehicle then
@@ -504,13 +606,15 @@
     id,telemetry,v.wheel_at=previous.wheel_ref,previous.wheel_data,previous.wheel_at
    end
    v.wheel_ref,v.wheel_data=id,telemetry
-   local state=telemetry and ('network '..id)or failure
+   local wheel_data,count=frv_zones(D,v,telemetry)
+   local state=(type(D.zones)=='function'and ('zones='..count..'/4 ')or '')..
+    (id and ('network '..id)or failure or 'network_unavailable')
    if not previous or previous.wheel_state~=state then
     log('IHUD_WHEELS entity='..v.id..' source='..state..' refs='..#refs)
    end
    v.wheel_state=state
    FRV.vehicle={entity=v.id,goid=id or v.id,unit='hub',resource=v.resource}
-   FRV.data=telemetry
+   FRV.data=wheel_data
    local slots={}
    for i,bit in ipairs(Lua51.frv_cabin_bits(p))do
     local status='UNKNOWN'
@@ -518,15 +622,17 @@
     slots[i]={kind=status}
    end
    FrvSeats.publish(slots,'HUB_VEHICLE')
-  elseif v.kind=='TANK'and tank_id then
-   if v.hp==nil then v.hp,v.max=tank_fields[30],tank_fields[15]end
-   v.mask=tank_mask
-   v.bit=v.mask and Lua51.only_seat_bit(v.mask,'TANK')or nil
+  elseif v.kind=='TANK'then
+   v.bit=tank_seat(v,previous,role)
+   if not previous or previous.mask~=v.mask or previous.bit~=v.bit or previous.seat_ref~=v.seat_ref then
+    log('IHUD_TANK_SEATS entity='..v.id..' resource='..tostring(v.resource)..' hull='..tostring(v.seat_ref)
+     ..' mask='..tostring(v.mask)..' self='..tostring(v.bit)..' role='..tostring(role))
+   end
   end
  end
  function M.update_hub_vehicle(session,peer,worlds,world,in_session)
   local D=rawget(_G,'HD2Data')
-  if type(D)~='table'or type(D.entities)~='function'or not is_december(D)then
+  if type(D)~='table'or type(D.entities)~='function'or not builds.supports_december(call(D.build))then
    if M.hub_vehicle then reset_vehicle()end
    if hub then M.release_hub_vehicle()end
    return false
@@ -585,7 +691,7 @@
     for _,id in ipairs(refs)do if frv_schema(v.profile,session,id)then usable=true;break end end
     if not usable then
      if frv_search.entity~=v.id or M.clock>=(frv_search.due or 0)then
-      local id=frv_unit_ref(v,world,session)or owned_frv_ref(v,session,peer,rows)
+      local id=vehicle_unit_ref(v,world,session)or owned_frv_ref(v,session,peer,rows)
       frv_search={entity=v.id,id=id,due=M.clock+.4}
      end
      local id=frv_search.id
@@ -593,10 +699,11 @@
      if id then refs[#refs+1]=id end
     end
    end
-   local tank_id,tank_fields,tank_mask
    local previous=M.hub_vehicle
+   local body
    if v and v.resource==storm then
     local id=find_storm_body(v,session,peer,refs,rows)
+    v.seat_ref=id
     storm_health(v,session,id)
     local source=v.health_source or (v.hp~=nil and 'damage_event')or(id and 'health_unavailable'or'no_body_reference')
     if not previous or previous.id~=v.id or previous.health_source~=source then
@@ -604,18 +711,25 @@
     end
     v.health_source=source
     if v.hp==0 then v=nil end
-   elseif (v and v.kind=='TANK')or (not v and not stale_storm_ref and (not previous or previous.resource~=storm))then
-    tank_id,tank_fields,tank_mask=tank_read(session,refs)
+   elseif v and v.resource==bastion and in_session~=false then
+    body=find_bastion_body(v,session,peer,refs,rows,world)
+    if body then v.seat_ref=body;v.mask=bastion_seats(session,body)end
    end
-   if not v and tank_id then
-    v={id='tank:'..tank_id,kind='TANK'}
+   if (v and v.kind=='TANK'and v.resource~=storm and not body)
+    or (not v and not stale_storm_ref and (not previous or previous.resource~=storm))then
+    local id,f,mask=tank_read(session,refs)
+    if id then
+     v=v or {id='tank:'..id,kind='TANK'}
+     if v.hp==nil then v.hp,v.max=f[30],f[15]end
+     v.mask,v.seat_ref=mask,id
+    end
    end
    if v then
     v.at=M.clock
-    apply_vehicle(v,session,refs,tank_id,tank_fields,tank_mask)
+    apply_vehicle(D,v,session,refs,seated~=false and role or nil)
    elseif not previous or previous.kind~='TANK'or previous.resource==storm or stale_storm_ref
     or seated==false or M.clock-previous.at>.35 then
-    apply_vehicle(nil)
+    apply_vehicle(D,nil)
    end
    watch_storm_damage(D,v and v.resource==storm)
   end

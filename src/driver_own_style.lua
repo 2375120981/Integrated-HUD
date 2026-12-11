@@ -33,7 +33,7 @@ do
   local mask=hub and hub.mask or value and M.clock-value.at<=.3 and value.mask or nil
   local self_bit=hub and hub.bit or bound and bound.id==M.hull and bound.bit or nil
   local hp,max=M.hp,M.max
-  if hub then hp,max=hub.hp,hub.max end
+  if hub then hp,max,mask,self_bit=hub.hp,hub.max,hub.mask,hub.bit end
   local label=hp~=nil and tostring(math.floor(hp+.5))or '--'
   local key=table.concat({'ihud_tank',w,h,tostring(hub and hub.id or M.hull),label,tostring(max),tostring(mask),tostring(self_bit),C.scale,Position.x,Position.y,C.alpha},':')
   if key==M.draw_key then return end
@@ -62,7 +62,7 @@ do
    local bit=({1,4,2,8})[i]
    local known=type(mask)=='number'
    local occupied=known and Lua51.seat_occupied(mask,bit)
-   local own=occupied and self_bit==bit
+   local own=self_bit==bit
    local c=own and {255,145,48}or occupied and white or {128,138,148}
    local fill=own and .17 or occupied and .12 or 0
    local alpha=own and 1 or occupied and .95 or known and .24 or .36

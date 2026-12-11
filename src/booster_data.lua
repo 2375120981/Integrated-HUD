@@ -1,6 +1,7 @@
 -- Join official per-player booster records by peer, never by array order.
 local M={}
 local names=require('mods/integrated_hud/mdl_gamesession/booster_names')
+local builds=require('mods/integrated_hud/mdl_gamesession/hub_build')
 local function call(f,...)if type(f)=='function'then local ok,v=pcall(f,...);if ok then return v end end end
 function M.peer(v)return type(v)=='string'and v:match('^%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x$')and v:lower()or nil end
 local function slot(v)return type(v)=='number'and v>=0 and v<=3 and v==math.floor(v)end
@@ -8,8 +9,7 @@ function M.read(D,identity,now,want_index)
  if type(D)~='table'or call(D.ready)~=true then return nil end
  local before=call(D.mission)
  local roster=call(D.players,false);local buffs=call(D.buffs)
- local build=call(D.build)
- local native_build=type(build)=='table'and (build.build=='dump20261208'or build.key=='6B071448:0356E000:6B06E80F')
+ local native_build=builds.supports_december(call(D.build))
  local hub_rows=type(buffs)=='table'and type(buffs.players)=='table'and buffs.players or nil
  if type(roster)~='table'or (not hub_rows and not native_build)then return nil end
  local effects,rows,by_peer,slots={},{},{},{};local local_player=nil

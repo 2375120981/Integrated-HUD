@@ -1,13 +1,14 @@
 {
   "name": "集成HUD（Integrated HUD）",
   "slug": "IntegratedHUD",
-  "version": "0.9.10",
+  "version": "0.9.15",
   "mode": "mdl-gamesession",
-  "steam_build": "26926980",
-  "pe_key": "6B071448:0356E000:6B06E80F",
-  "mdl": "3.0.0-dev.43-preview",
+  "steam_build": "27243501",
+  "pe_key": "6B1875F4:0356E000:6B18354F",
+  "mdl": "3.0.0-dev.70-preview",
   "hd2data_required": true,
   "chef_required": false,
-  "hd2data_optional_features": ["entities (required for vehicle HUD on Steam Build 26926980)"],
+  "hd2data_optional_features": ["entities (required for vehicle HUD on Steam Builds 26926980 and 27243501)", "zones (FRV wheel health)"],
+  "hd2data_for_steam_build": "0.7.5",
   "hd2data_minimum": "0.6.0"
 }

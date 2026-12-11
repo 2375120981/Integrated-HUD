@@ -6,6 +6,7 @@ do
  for i,p in ipairs(style.outline)do outline[i]={p[1],H-p[2]}end
  local snapshot=nil
  M.integrated_in_mech=function()return snapshot~=nil end
+ M.integrated_mech_snapshot=function()return M.hub_vehicle or snapshot end
  local reader_context={}
  local function context(session,avatar,world,owned_ids)
   local c=reader_context
@@ -19,7 +20,7 @@ do
   return {218,222,219}
  end
  HudViews.MECH=function(w,h)
-  local v=M.hub_vehicle or snapshot;if not v then return end
+  local v=M.integrated_mech_snapshot();if not v then return end
   local key=table.concat({'ihud_mech_total',w,h,v.id,tostring(v.hp),tostring(v.max),Position.x,Position.y,Position.scale,C.alpha},':')
   if key==M.draw_key then return end
   clear() -- original render_view transaction owns replacement and rollback

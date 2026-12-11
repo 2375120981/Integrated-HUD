@@ -1,9 +1,25 @@
 -- Supply the documented MDL GUI contract to the existing vehicle workflow.
 -- Engine-GUI functions below exist only in this offline harness, as counters.
+env.FRV_WHEEL_TEST={}
+env.VEHICLE_TEXT_TEST={}
+env.VEHICLE_METER_TEST={}
+local hook_count
+local meter_declaration='local function meter(x,y,s,width,height,inset,stroke,ratio,upper)'
+CORE_SOURCE,hook_count=CORE_SOURCE:gsub(meter_declaration:gsub('([%(%)])','%%%1'),
+ meter_declaration..'\n VEHICLE_METER_TEST[#VEHICLE_METER_TEST+1]={x=x,y=y,width=width,ratio=ratio}')
+assert(hook_count==1)
+CORE_SOURCE,hook_count=CORE_SOURCE:gsub('local i=index%-5;local p=WHEEL_POSITIONS%[i%]',
+ 'local i=index-5;local p=WHEEL_POSITIONS[i];FRV_WHEEL_TEST[i]=FRV.wheel_model(d,i)')
+assert(hook_count==1)
+env.TANK_SEAT_TEST={}
+CORE_SOURCE,hook_count=CORE_SOURCE:gsub('local own=self_bit==bit',
+ 'local own=self_bit==bit;TANK_SEAT_TEST[bit]=own and "SELF" or occupied and "OTHER" or known and "EMPTY" or "UNKNOWN"')
+assert(hook_count==1)
 local mdl_modules={}
 local original_require=env.require
 env.require=function(name)
- if name=='mods/integrated_hud/mdl_gamesession/driver_mdl_gui'or name=='mods/integrated_hud/mdl_gamesession/mdl_canvas'then
+ if name=='mods/integrated_hud/mdl_gamesession/driver_mdl_gui'or name=='mods/integrated_hud/mdl_gamesession/mdl_canvas'
+  or name=='mods/integrated_hud/mdl_gamesession/hub_build'then
   if not mdl_modules[name]then
    local fn=assert(loadstring(SOURCES[name]));setfenv(fn,env);mdl_modules[name]=fn()
   end
@@ -23,6 +39,7 @@ env.MDL3={gui={api=1,canvas=function(opts)
  end
  function c:text(label,x,y,options)
   MDL_VEHICLE_LAST_TEXT=label
+  env.VEHICLE_TEXT_TEST[label]={x=x,y=y,size=options.size,align=options.align,valign=options.valign}
   local size=options.size;local width=#label*size*.6
   local x0=options.align=='center'and x-width/2 or x
   local yy=1080-y;local col=options.color

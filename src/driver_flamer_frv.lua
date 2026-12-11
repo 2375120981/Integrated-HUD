@@ -18,17 +18,21 @@ do
   if FRV.profile and FRV.profile.name==spec.name and i>2 then return end
   return draw_seat(i,...)
  end
- local draw=FRV.draw
- FRV.draw=function(...)
+ function FRV.integrated_visible()
   if FRV.profile and FRV.profile.name==spec.name then
    local bound=Lua51.bound_vehicle()
    local hub=M.hub_vehicle
    if (hub and (hub.mounted or hub.bit==spec.gunner_seat_bit))or(not hub and
     (not bound or not FRV.vehicle or bound.id~=FRV.vehicle.goid
      or(bound.bit~=spec.front_seat_bits[1]and bound.bit~=spec.front_seat_bits[2])))then
-    clear();return
+    return false
    end
   end
+  return true
+ end
+ local draw=FRV.draw
+ FRV.draw=function(...)
+  if not FRV.integrated_visible()then clear();return end
   return draw(...)
  end
  log('IHUD_FLAMER_FRV type='..spec.type..' resource='..spec.resource

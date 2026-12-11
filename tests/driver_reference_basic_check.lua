@@ -323,7 +323,7 @@ if WEAPON_RENDER_TEST then
  for _,pool in pairs(pools)do assert(next(pool)==nil,'weapon HUD stayed inside vehicle')end
  weapon_view.value=nil
 end
-if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
+if result.set_views and CORE_SOURCE:find('update_hub_vehicle',1,true)then
  local old_field,old_info=G.game_object_field,N.object_info
  local scene={in_mission=true,epoch=30}
  local pos={x=1,y=2,z=3}
@@ -357,10 +357,11 @@ if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
   if t=='vvhx8ga'then return {fields={{id=0xd49efb40},{id='9256767e'},{id='b2205a6e'},{id='eef04e89'},{id='20efbed4'},{id='6ff0e58a'}}}end
   if t=='3LHk6DNB'then return {fields={[10]={id='9ddf0683'},[15]={id='788b9753'},
     [24]={id='cb0453ea'},[28]={id='9d550ad3'},[55]={id='da1ad977'}}}end
+  if t=='gy7kqp'then return {fields={[27]={id=0x788b9753}}}end
   return old_info(t)
  end
  env.HD2Data={
-  ready=function()return true end,build=function()return {build='dump20261208'}end,
+  ready=function()return true end,build=function()return {key='6b1875f4:0356e000:6b18354f'}end,
   mission=function()return scene end,player=function()return me end,entities=function()return rows end,
   on=function(name,callback)
    if name=='entity_damaged'then
@@ -401,15 +402,107 @@ if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
  env.update(.1)
  before=created;fields[100][64][28]={'00000000000000f0'}
  env.update(.1);assert(created>before,'wrong seat reference blocked compound wheel state from the local hull')
+ local function zone(index,hash,hp,dead)
+  return {index=index,hash=hash,health=hp,max=350,destroyed=dead==true}
+ end
+ local zones={zone(3,'f12186b7',350),zone(1,4090167469,86),
+  zone(0,'0xFED0A478',218),zone(2,3334407593,0,true)}
+ env.HD2Data.zones=function(entity)
+  assert(entity==frv.entity,'wheel zones queried on an unrelated entity')
+  return zones
+ end
+ body_ref=nil
+ G.objects_owned_by=function()return {0,10}end
+ for i,resource in ipairs({'CC21C7FFD3EBEFB9','E9CD1D0D118886AF','9B2140378640432E','2D85BFE3D8717FE5'})do
+  frv.entity,frv.type=59020+i,resource
+  env.FRV_WHEEL_TEST={}
+  env.update(.1)
+  local wheels=env.FRV_WHEEL_TEST
+  assert(wheels[1] and wheels[1].ratio==218/350 and wheels[1].precision=='HUB_ZONES','left front HP missing: '..resource)
+  assert(wheels[2].ratio==86/350 and wheels[4].ratio==1,'right tire HP assigned to wrong slot: '..resource)
+  assert(wheels[3].kind=='hub','destroyed left rear did not show a rim: '..resource)
+ end
+ env.VEHICLE_TEXT_TEST={}
+ env.VEHICLE_METER_TEST={}
+ env.FRV_WHEEL_TEST={}
+ result.set_views(true,true,true,'bars')
+ assert(not drawn(),'old FRV style remained after switching')
+ env.update(.1)
+ local labels,meters=env.VEHICLE_TEXT_TEST,env.VEHICLE_METER_TEST
+ local hp_label='1100 / 2400'
+ local text=labels[hp_label]
+ assert(text and next(labels)==hp_label and next(labels,hp_label)==nil,'wheel health drew individual numeric labels')
+ assert(#meters==5 and meters[1].width==300,'FRV health-bar style omitted hull or tire meters')
+ local hull,lf,rf,lr,rr=unpack(meters)
+ assert(lf.ratio==218/350 and rf.ratio==86/350 and lr.ratio==0 and rr.ratio==1,
+  'FRV tire meters did not follow the four wheel positions')
+ assert(lf.x==lr.x and rf.x==rr.x and lf.x+lf.width<960 and rf.x>960
+  and lf.y==rf.y and lr.y==rr.y and lf.y>hull.y+16 and lr.y+8<hull.y,
+  'FRV tire meters were not arranged at the corners of the hull meter')
+ assert(math.abs(text.x+#hp_label*text.size*.3-960)<.01 and text.valign=='middle'
+  and math.abs(1080-text.y-hull.y-28)<.01,'hull text was not centered above the meter')
+ assert(math.abs(hull.y-133.8)<.01,'health-bar group did not use the lowered anchor')
+ assert(next(env.FRV_WHEEL_TEST)==nil,'FRV silhouette was rendered in health-bar style')
+ before=created;env.update(.1);assert(created==before,'stable health bars were redrawn')
+ result.set_views(true,true,true,'silhouette')
+ env.update(.1);assert(env.FRV_WHEEL_TEST[1]and drawn(),'switching back did not restore the silhouette')
+ zones={zone(0,'fed0a478',218),zone(0,'fed0a478',86),zone(1,'fed0a478',218),
+  zone(2,'c6bf05a9',0),zone(3,'f12186b7',math.huge)}
+ env.update(.1)
+ local wheels=env.FRV_WHEEL_TEST
+ assert(wheels[1].kind=='unknown'and wheels[2].kind=='unknown'and wheels[4].kind=='unknown',
+  'duplicate, mismatched or invalid wheel zone accepted')
+ assert(wheels[3].kind=='tire'and wheels[3].ratio==0,'zero HP without destruction drew a rim')
+ zones=nil
+ frv.entity,frv.type=59025,'9B2140378640432E'
+ body_ref=100;fields[100][64][28]=nil;new_wheel_band=nil
+ fields[100][64][55]={'0000000000010000'}
+ env.update(.1)
+ assert(env.FRV_WHEEL_TEST[2].kind=='hub'and env.FRV_WHEEL_TEST[1].kind=='unknown',
+  'missing zones did not retain only the validated detachment bit')
+ assert(result.weapon_blocked(),'missing wheel bands lost FRV seat identification')
+ env.HD2Data.zones=nil
+ G.objects_owned_by=function()return {0,10,100}end
  body_ref=nil;rows={frv,tank}
  env.update(.1);assert(not drawn(),'ambiguous nearby vehicle was shown')
  motion=true;me.weapon={entity=59004}
  env.update(.1);assert(drawn()and result.weapon_blocked(),'exact mounted weapon did not identify tank')
  check_view_switch('TANK')
+ env.VEHICLE_TEXT_TEST={};env.TANK_SEAT_TEST={}
+ result.set_views(true,true,true,'bars')
+ env.update(.1)
+ assert(env.VEHICLE_TEXT_TEST['5000 / 8000']and next(env.TANK_SEAT_TEST)==nil,
+  'tank bars omitted hull health or drew seat indicators')
+ result.set_views(true,false,true,'bars')
+ env.update(.1);assert(not drawn()and result.weapon_blocked(),'health-bar style bypassed tank visibility')
+ result.set_views(true,true,true,'silhouette')
  me.weapon={entity=59006}
  rows={tank,{entity=59006,type='1FA1F596769225C2',kind='sentry',life='alive',position=pos}}
  tank.weapons=nil
  env.update(.1);assert(drawn()and result.weapon_blocked(),'standalone Bastion cannon did not identify nearby tank')
+ assert(env.TANK_SEAT_TEST[2]=='SELF'and env.TANK_SEAT_TEST[1]=='UNKNOWN',
+  'confirmed mounted cannon did not display gunner without a hull mask')
+ local bastion_unit={}
+ sr.Unit={alive=function(unit)return unit==bastion_unit end,num_scene_graph_items=function()return 2 end,
+  world_position=function()return pos end}
+ G.unit_synchronizer=function()return 'sync'end
+ sr.UnitSynchronizer={unit_to_game_object_id=function(_,unit)if unit==bastion_unit then return 302 end end,
+  game_object_id_to_unit=function(_,id)if id==302 then return bastion_unit end end}
+ W.units_by_resource=function(_,resource)if resource=='16474112801385b6'then return {bastion_unit}end end
+ types[302]='gy7kqp';fields[302]={[64]={[27]='000000000000000c'}}
+ for _=1,5 do env.update(.1)end
+ assert(env.TANK_SEAT_TEST[2]=='SELF'and env.TANK_SEAT_TEST[1]=='OTHER'and env.TANK_SEAT_TEST[4]=='EMPTY',
+  'world-linked Bastion did not read the shifted occupancy mask')
+ motion=false;me.weapon=nil;role=2;body_ref=302
+ fields[302][64][27]=10
+ env.update(.1)
+ assert(env.TANK_SEAT_TEST[1]=='SELF'and env.TANK_SEAT_TEST[4]=='OTHER'and env.TANK_SEAT_TEST[2]=='EMPTY',
+  'Bastion driver and passenger occupancy not displayed after switching seats')
+ role=0;fields[302][64][27]=3
+ env.update(.1)
+ assert(env.TANK_SEAT_TEST[8]=='SELF'and env.TANK_SEAT_TEST[4]=='OTHER',
+  'Bastion did not identify the newly occupied passenger position')
+ W.units_by_resource=nil
  types[300]='tank';fields[300]={[15]=8000,[22]=14,[30]=4900,[56]={298,299}}
  motion=false;me.weapon=nil;body_ref=300;rows={}
  MDL_VEHICLE_FONT_AVAILABLE=false
@@ -430,6 +523,7 @@ if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
  env.update(.1);assert(not drawn(),'nearby Storm accepted stale hull reference while on foot')
  role=2
  env.update(.1);assert(drawn()and MDL_VEHICLE_LAST_TEXT=='7500','occupied Storm did not display health from its own network layout')
+ assert(env.TANK_SEAT_TEST[1]=='SELF','Storm driver seat not highlighted')
  fields[301][30]=6100
  env.update(.1);assert(MDL_VEHICLE_LAST_TEXT=='6100','Storm network health did not update')
  types[301]=nil;body_ref=nil
@@ -444,6 +538,12 @@ if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
  motion=false;me.weapon=nil;rows={mech}
  env.update(.1);assert(drawn()and result.weapon_blocked(),'Hub mech did not draw')
  check_view_switch('MECH')
+ env.VEHICLE_TEXT_TEST={}
+ result.set_views(true,true,true,'bars')
+ env.update(.1)
+ assert(next(env.VEHICLE_TEXT_TEST)=='950 / 1800'and next(env.VEHICLE_TEXT_TEST,'950 / 1800')==nil,
+  'mech bars did not show hull only')
+ result.set_views(true,true,true,'silhouette')
  mech.health=nil;mech.health_max=nil
  env.update(.1);assert(drawn(),'unknown mech health hid the entire HUD')
  terminal=100;env.update(.1);assert(not drawn(),'terminal interaction was mistaken for a seat')
@@ -454,7 +554,10 @@ if result.set_views and CORE_SOURCE:find('dump20261208',1,true)then
  measurements.hub_frv_shifted_wheel_fields_and_tank_hull_fallback=true
  measurements.hub_vehicle_network_id_named_wheels_and_separate_bastion_gun=true
  measurements.hub_storm_world_and_frv_compound_wheels=true
+ measurements.frv_wheel_zones_all_profiles_shutdown_and_network_detachment=true
  measurements.storm_requires_active_role_and_reads_native_or_event_health=true
+ measurements.bastion_shifted_seat_mask_and_local_highlight=true
+ measurements.vehicle_hull_and_frv_wheel_bars_and_live_style_switch=true
 end
 env.shutdown()
 local checks={original_core_attaches=true,original_non_main_world_selected=true,original_frv_draws=true,

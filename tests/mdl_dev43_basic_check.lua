@@ -329,12 +329,17 @@ ping.shutdown();assert(count()==0)
 -- Managed toggles still dispatch and independently stop each view.
 local reads,vehicle_updates,vehicle_stops=0,0,0
 local weapon_blocked=false
+local vehicle_style
 local current=v
 overrides[B..'reader']={new=function()return{reset=function()end,read=function()reads=reads+1;return current end,shutdown=function()end}end}
 overrides['mods/integrated_hud/driver_reference/driver_core']=function()return{
- update=function()vehicle_updates=vehicle_updates+1 end,weapon_blocked=function()return weapon_blocked end,set_views=function()end,shutdown=function()vehicle_stops=vehicle_stops+1 end}end
+ update=function()vehicle_updates=vehicle_updates+1 end,weapon_blocked=function()return weapon_blocked end,
+ set_views=function(_,_,_,style)vehicle_style=style end,shutdown=function()vehicle_stops=vehicle_stops+1 end}end
 local mod=env.require(B..'main');local ctx={settings={booster_hud=false,network_hud=false}}
 mod.on_enable(ctx);cursor=false;mod.on_update(ctx,.1);assert(reads==1 and vehicle_updates==1 and count()>0)
+assert(vehicle_style=='silhouette','existing settings did not default to silhouettes')
+ctx.settings.vehicle_style='血条';mod.on_setting(ctx,'vehicle_style','血条')
+assert(vehicle_style=='bars','native style change did not reach the vehicle renderer')
 weapon_blocked=true;mod.on_update(ctx,.1);assert(count()==0,'restricted vehicle seat did not hide weapon HUD')
 weapon_blocked=false;mod.on_update(ctx,.1);assert(count()>0,'passenger seat did not restore weapon HUD')
 ctx.settings.frv_hud=false;ctx.settings.tank_hud=false;ctx.settings.mech_hud=false
@@ -468,9 +473,10 @@ ping.set_content(false,true);ping.update(.18);assert(#image_names(70)==3,'list d
 booster_ready=false;ping.update(.4);assert(count('image')==0,'Hub shutdown left RTT boosters visible')
 ping.shutdown();assert(count()==0)
 do
- -- The December Hub profile rejects its expanded booster table. Both views
+ -- On the December 11 build, when the Hub booster table is unavailable, both views
  -- must still use the replicated player field, including the three new icons.
  booster_ready=true
+ booster_provider.build=function()return {key='6B1875F4:0356E000:6B18354F'}end
  booster_provider.buffs=function()return {error='buffs unavailable for this build'}end
  E.Network={peer_id=function()return bp3 end,game_session=function()return 7 end,
   object_info=function()return {fields={{id='b03b8bce'},{id='3b12bd49',type=1,bits=5}}}end}
@@ -548,7 +554,12 @@ assert(#fallback==0,'registered options duplicated in native menu')
 local n=0;for id,spec in pairs(specs)do
  n=n+1;assert(spec.mod_id==B..'main'and type(spec.mod)=='function'and spec.mod()=='Integrated HUD','public settings split into different groups')
 end
-assert(n==13,'incomplete public options menu')
+assert(n==14,'incomplete public options menu')
+local style_spec=specs['integrated_hud.vehicle_style']
+assert(style_spec.default==1 and #style_spec.choices==2 and style_spec.choices[2]()=='Health bars')
+menu.set('integrated_hud.vehicle_style',2)
+settings.register(migrated)
+assert(settings.read(migrated).vehicle_style=='bars','public style selection did not persist')
 -- Dynamic text follows MDL by default; forcing a language does not change values.
 local loc=env.require(B..'localization')
 local language_spec=specs['integrated_hud.language']

@@ -32,7 +32,7 @@ end
 local function log(s)
  pcall(function()
   local base=os.getenv('APPDATA');if not base then return end
-  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.10.log','a')
+  local f=io.open(base..'/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.15.log','a')
   if f then f:write(string.format('%.3f %s\n',clock,s));f:close()end
  end)
 end
@@ -105,9 +105,10 @@ local function sync_settings(ctx)
    vehicles=require('mods/integrated_hud/driver_reference/driver_core')()
    assert(vehicles and type(vehicles.update)=='function','vehicle module unavailable')
   end
-  local key=tostring(frv)..'/'..tostring(tank)..'/'..tostring(mech)
+  local style=settings.vehicle_style
+  local key=tostring(frv)..'/'..tostring(tank)..'/'..tostring(mech)..'/'..style
   if key~=vehicle_views_key then
-   vehicles.set_views(frv,tank,mech);vehicle_views_key=key
+   vehicles.set_views(frv,tank,mech,style);vehicle_views_key=key
   end
  else stop_vehicle()end
 end
@@ -118,8 +119,8 @@ local function stop()
  if squad_identity then squad_identity.reset();squad_identity=nil end
 end
 definition={
- name='集成HUD',version='0.9.10',author='2375120981',
- description='需要 MDL3 与 HD2 Data Hub；12 月 8 日游戏版本的载具 HUD 需要 Hub 0.7.0。',
+ name='集成HUD',version='0.9.15',author='2375120981',
+ description='12 月 11 日游戏版本需要 MDL3 dev70 与 HD2 Data Hub 0.7.5。',
  options={},
  on_enable=function(ctx)
   stop()
@@ -133,10 +134,10 @@ definition={
   end
   definition.options=options.register(ctx)
   active_mod=true;sync_settings(ctx)
-  log('START Integrated HUD 0.9.10; full booster icons and replicated squad boosters')
+  log('START Integrated HUD 0.9.15; repositioned vehicle health bars')
  end,
  on_setting=function(ctx,key,value)
-  if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then
+  if key=='language'or key=='booster_display'or key=='booster_hud'or key=='weapon_hud'or key=='frv_hud'or key=='tank_hud'or key=='mech_hud'or key=='vehicle_style'or key=='weapon_scale'or key=='ammo_number_scale'or key=='network_hud'or key=='network_scale'or key=='network_x'or key=='network_y'then
    sync_settings(ctx);log('SETTING '..key..'='..tostring(value))
   end
  end,

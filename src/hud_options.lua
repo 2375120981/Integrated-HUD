@@ -10,6 +10,7 @@ local SPECS={
  {key='frv_hud',type='toggle',default=true,legacy=true},
  {key='tank_hud',type='toggle',default=true,legacy=true},
  {key='mech_hud',type='toggle',default=true,legacy=true},
+ {key='vehicle_style',type='choice',default=1,choices={'silhouette','bars'},choice_keys={'vehicle.silhouette','vehicle.bars'},native_choices={'载具剪影','血条'}},
  {key='booster_hud',type='toggle',default=true,legacy=true},
  {key='booster_display',type='choice',default=3,choices=CHOICES,choice_keys={'booster.healthbar','booster.list','booster.both'},legacy=true},
  {key='network_hud',type='toggle',default=true,legacy=true},

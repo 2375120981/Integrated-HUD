@@ -1,5 +1,29 @@
 # 集成HUD（Integrated HUD）
 
+## 0.9.15 载具血条布局
+
+车体血量数字居中显示在主血条上方。FRV 四条轮胎血条分置于主条四角，上排左前、右前，下排左后、右后，省略轮胎数字和缩写。整组血条在 1080p 参考坐标下移 18 像素，缩短与原生挡位 HUD 的间距。
+
+## 0.9.14 载具 HUD 样式
+
+MDL 设置新增“载具 HUD 样式”，可在任务中即时切换，默认“载具剪影”。“血条”使用原版 DRIVER HUD 坦克血条的白色细框和填充，位置参考像素蓝粉 HUD v1.2.4 的默认血条锚点，在屏幕下方中央、原生驾驶仪表上方显示车体当前／最大血量。FRV 在车体条上方显示左前、右前、左后、右后四条轮胎血条，已知部位血量时同时显示数值。血条样式省略座位。
+
+原生仪表对齐按默认 HUD 位置布置。可沿用 `%APPDATA%/Arrowhead/Helldivers2/driver_hud_settings.txt` 的 `tank_offset_y` 调整血条距屏幕底部的距离。各车型显示开关继续独立生效。
+
+## 0.9.13 坦克座位显示
+
+堡垒坦克通过已确认的车体读取当前网络声明中的座位占用字段。座位占用按车体数据绘制，已确认的本地驾驶位或炮位在占用数据暂缺时也能高亮。风暴漩涡沿用其车体读取，并共用高亮逻辑。已通过离线回归，待实机复测。
+
+## 0.9.12 FRV 轮胎血量
+
+机枪、补给和喷火 FRV 共用 HD2 Data Hub 的轮胎部位血量。按部位索引和哈希确认轮位，血条使用当前／最大血量。缺失或无法校验的轮胎显示灰色，已确认损毁的轮胎显示轮毂。旧版 Hub 缺少部位接口时沿用四档读数。
+
+机枪和补给 FRV 的四轮部位已在单人实测确认。喷火 FRV 通过同一映射的离线回归，待实机确认。联机客机的部位读数也待复测，Hub 文档说明客机上部分部位可能一直显示满值。
+
+## 0.9.11 载具 HUD 与队友强化
+
+适配 12 月 11 日游戏更新（Steam Build **27243501**）。使用 **MDL3 dev70 和 HD2 Data Hub 0.7.5**。恢复读取 FRV、坦克及机甲的 Hub 数据，并恢复血条旁和队友列表中的强化图标回退路径。强化仍按玩家身份关联。已通过 Lua 5.1 离线回归，待进游戏复测。
+
 ## 0.9.10 强化资源同步
 
 同步当前游戏的 23 个强化图标，包含补给、机枪和喷火 FRV。12 月 8 日版本的 HD2 Data Hub 0.7.0 无法读取扩展后的强化表。此时本模组通过玩家网络对象的 `booster` 字段读取强化，按玩家身份关联血条和延迟列表。组队显示与血条行序待实机确认。
@@ -65,7 +89,7 @@ Fork this repository, add the translation on your branch, and submit a pull requ
 
 The language setting currently cycles through **Follow MDL** (default), **Simplified Chinese**, **English**, and **Russian**. In Follow MDL mode, unsupported languages fall back to English. If detection is unavailable or throws an error, the last valid language in this runtime is retained; English is used if none has been resolved yet. This interface covers runtime settings and player-panel text, not the standalone sniper tool, mod-manager installation options, or weapon ammunition abbreviations.
 
-当前版本：**0.9.10**。武器身份、弹药、热量和换弹状态由 HD2 Data Hub 读取，全部 HUD 通过 MDL3.gui 绘制。武器功能模式和射速通过 GameSession 补充读取。
+当前版本：**0.9.15**。武器身份、弹药、热量和换弹状态由 HD2 Data Hub 读取，全部 HUD 通过 MDL3.gui 绘制。武器功能模式和射速通过 GameSession 补充读取。
 
 ## 已知问题
 
@@ -166,11 +190,11 @@ MDL 设置中新增“弹药数字大小”滑动条：50%–150%，默认 100%�
 
 ## 前置与安装
 
-12 月 8 日游戏版本需要 **MDL3 dev67 和 HD2 Data Hub 0.7.0**。旧游戏构建保留 MDL dev43 与 Hub 0.6 的支持路径。
+12 月 11 日游戏版本需要 **MDL3 dev70 和 HD2 Data Hub 0.7.5**。12 月 8 日游戏版本支持 MDL3 dev67 和 HD2 Data Hub 0.7.0。更早的游戏构建保留 MDL dev43 与 Hub 0.6 的支持路径。
 
 MDL3 作者：M!ni$try0fSc!eиce。请前往 [MDL3 官方发布页](https://ayakamods.com/mods/mdl3-preview-%E9%BA%A6%E5%BD%93%E5%8A%B33-%E9%A2%84%E8%A7%88%E7%89%88%EF%BC%81.5710/) 阅读安装说明及条款并下载依赖。本仓库和构建包不附带 MDL3、HD2 Data Hub 或 Chef 加载器。
 
-关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.10.zip` 并部署。12 月 8 日游戏版本启用 MDL3 dev67 和 HD2 Data Hub 0.7.0。部署后重启游戏，之后可通过 MDL 启停本模组。
+关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.15.zip` 并部署。12 月 11 日游戏版本启用 MDL3 dev70 和 HD2 Data Hub 0.7.5。部署后重启游戏，之后可通过 MDL 启停本模组。
 
 HUD不覆盖游戏 boot，不调用 FFI，也不需要玩家安装 Python 或外部采样器。安装包不含准星数据修改任务或独立工具。
 
@@ -190,7 +214,7 @@ python tools/build.py --game-root "D:\steam\steamapps\common\Helldivers 2"
 
 ## 日志与目录
 
-模组日志存放在 `%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.10.log`。载具读取日志位于同目录的 `driver_hud_lua51.log`。
+模组日志存放在 `%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.15.log`。载具读取日志位于同目录的 `driver_hud_lua51.log`，`IHUD_TANK_SEATS` 记录坦克车体、座位占用掩码和本地座位。
 
 载具日志：同目录的 `driver_hud_lua51.log`；旧 `IntegratedHUD-Narrow200-learned.txt` 仅读取模式值和射速设置，新版不再保存手持识别学习缓存。
 
