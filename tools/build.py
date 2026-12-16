@@ -98,9 +98,18 @@ def weapon_detail_data():
                        and not any(roles[k]['letter'] in letters for k in ('rounds', 'slot0', 'heat')))
         types.append({'id': h, 'name': name, 'roles': letters, 'heat': roles['heat']['letter'] in letters,
                       'direct_feed': direct_feed})
+    # DI-2 (dc6a0d49fe7b151a) is newer than the bundled NarrowHUD type list.
+    # Only register the current build's verified network type and fields.
+    di2 = {'id': 'a88284b9', 'name': 'kajsf1e', 'roles': 'abcfjklnpqstuwxyz',
+           'heat': False, 'direct_feed': False}
+    assert resource_hash(di2['name']) >> 32 == int(di2['id'], 16)
+    assert all(t['id'] != di2['id'] for t in types)
+    types.append(di2)
+    slots = dict(seed['slot'].items())
+    slots[di2['id']] = 3
     return 'return ' + lua_value({'types': types, 'roles': roles,
         'rpmadj': dict(seed['rpmadj'].items()), 'rpmbase': dict(seed['rpmbase'].items()),
-        'options1': dict(seed['options1'].items()), 'slots': dict(seed['slot'].items()),
+        'options1': dict(seed['options1'].items()), 'slots': slots,
         'mag': dict(seed['mag'].items()), 'packres': dict(seed['packres'].items())})
 
 

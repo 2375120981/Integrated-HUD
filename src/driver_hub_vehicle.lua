@@ -21,7 +21,7 @@
  local hub,epoch,avatar_id,next_probe
  local subscription,entity_links,next_subscribe=nil,{},0
  local damage_subscription,damage_due=nil,0
- local player_object,schema,next_schema,next_lookup
+ local player_object,schema,schema_type,next_schema,next_lookup
  local role_on_foot
  local tank_diagnostic
  local hull_schemas={}
@@ -37,7 +37,7 @@
   return original_field_hash({id=id})
  end
  local function reset_network()
-  player_object,schema,next_schema,next_lookup=nil,nil,0,0
+  player_object,schema,schema_type,next_schema,next_lookup=nil,nil,nil,0,0
   role_on_foot=nil
   tank_diagnostic=nil
   hull_schemas={}
@@ -114,40 +114,56 @@
  end
  reset_network()
  next_probe=0
+ -- The second avatar type shares the first 72 fields with the original.
+ -- Require either a local Hub link or the local player object's live reference.
+ local function avatar_type(session,id)
+  if not valid_goid(session,id)then return end
+  if call(GS.game_object_is_type,session,id,'vvhx8ga')==true then return 'vvhx8ga' end
+  if call(GS.game_object_is_type,session,id,'k891elc')==true then return 'k891elc' end
+ end
  local function local_avatar(session,peer)
   local link=entity_links[avatar_id]
-  if link and link.epoch==epoch and valid_goid(session,link.id)
-   and call(GS.game_object_is_type,session,link.id,'vvhx8ga')==true then return link.id end
+  if link and link.epoch==epoch then
+   local kind=avatar_type(session,link.id)
+   if kind then return link.id,kind end
+  end
   if player_object~=nil then
    local av=call(GS.game_object_field,session,player_object,'u4d1h9a')
-   if valid_goid(session,av)and call(GS.game_object_is_type,session,av,'vvhx8ga')==true then return av end
+   local kind=avatar_type(session,av)
+   if kind then return av,kind end
    player_object=nil
   end
   if M.clock<next_lookup then return end
   next_lookup=M.clock+.5
   local owned=call(GS.objects_owned_by,session,peer)
   if type(owned)~='table'then return end
-  local checked,found,av=0,nil,nil
+  local checked,found,av,av_type=0,nil,nil,nil
   for _,id in pairs(owned)do
    checked=checked+1
    if checked>512 then return end
    if integer(id,32766)and call(GS.game_object_is_type,session,id,'un6y1d')==true then
     local ref=call(GS.game_object_field,session,id,'u4d1h9a')
-    if valid_goid(session,ref)and call(GS.game_object_is_type,session,ref,'vvhx8ga')==true then
+    local kind=avatar_type(session,ref)
+    if kind then
      if found~=nil and found~=id then return end
-     found,av=id,ref
+     found,av,av_type=id,ref,kind
     end
    end
   end
   player_object=found
-  return av
+  return av,av_type
  end
  local function seat_evidence(session,peer)
-  local av=local_avatar(session,peer)
+  local av,kind=local_avatar(session,peer)
   if not av then return end
+  if kind~=schema_type then
+   schema,schema_type,next_schema=nil,kind,0
+   role_on_foot=nil
+   log('IHUD_AVATAR entity='..avatar_id..' network='..av..' type='..kind)
+  end
   if not schema and M.clock>=next_schema then
    next_schema=M.clock+1
-   local info=call(Net.object_info,'vvhx8ga')
+   local info=call(Net.object_info,kind)
    if type(info)=='table'and type(info.fields)=='table'then
     schema={}
     for _,row in pairs(info.fields)do schema[hash_of_field(row)]=true end

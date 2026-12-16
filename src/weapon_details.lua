@@ -3,6 +3,7 @@
 local M={}
 local DATA=require('mods/integrated_hud/mdl_gamesession/weapon_detail_data')
 local OPTIONS={
+ a88284b9={4,'GUIDED','UNGUIDED'}, -- DI-2 Shield Piercer
  c920c2d3={4,'GUIDED','UNGUIDED'},fd585726={4,'GUIDED','UNGUIDED'},
  ['7bfb2e06']={4,'APHET','FLAK'},b2bfd847={4,'HEAT','HE'},
  ['8a3c6fee']={4,'FLAK','CLUSTER'},['6b2c3bed']={256,'DEPLOY','DETONATE'},

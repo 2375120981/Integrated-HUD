@@ -1,5 +1,15 @@
 # 集成HUD（Integrated HUD）
 
+## 0.9.21 FRV 血量显示修复
+
+载具 HUD 兼容两种本地角色网络类型，按实际类型读取座位字段。修复部分角色乘坐 FRV 时整组 HUD 不显示的问题。保留原有本地身份、座位和车体校验。日志新增 `IHUD_AVATAR`，记录角色绑定和类型。
+
+穿沙丘护甲乘坐 FRV 的血量显示已在游戏内确认恢复。同一修复适用于风暴漩涡坦克，实机日志已确认读到车体血量。补给 FRV 的驾驶、副驾驶、左后、右后及再次驾驶顺序已通过离线回归。
+
+## 0.9.20 破盾器模式图标
+
+DI-2 破盾器沿用机炮的模式图标位置、大小与缩放。切换制导／无制导时更新图标。未确认本地支援武器或读不到模式时隐藏图标。图标切换已通过 Lua 5.1 离线测试，实际模式顺序待游戏内确认。
+
 ## 0.9.19 第一人称浮动准星
 
 MGX-42 子弹风暴、GL-28 弹链式榴弹发射器、M-1000 重装机枪和 B/FLAM-80 焚燃者在第一人称瞄准时显示固定中心点和跟随瞄准点的浮动圆。投影暂不可用时保留中心点，退镜时隐藏补画。功能继续使用 MDL 的「准星补画」开关，并跟随游戏的准星可见性、颜色和描边设置。
@@ -109,7 +119,7 @@ Fork this repository, add the translation on your branch, and submit a pull requ
 
 The language setting currently cycles through **Follow MDL** (default), **Simplified Chinese**, **English**, and **Russian**. In Follow MDL mode, unsupported languages fall back to English. If detection is unavailable or throws an error, the last valid language in this runtime is retained; English is used if none has been resolved yet. This interface covers runtime settings and player-panel text, not the standalone sniper tool, mod-manager installation options, or weapon ammunition abbreviations.
 
-当前版本：**0.9.19**。武器身份、弹药、热量和换弹状态由 HD2 Data Hub 读取，全部 HUD 通过 MDL3.gui 绘制。武器功能模式和射速通过 GameSession 补充读取。
+当前版本：**0.9.21**。武器身份、弹药、热量和换弹状态由 HD2 Data Hub 读取，全部 HUD 通过 MDL3.gui 绘制。武器功能模式和射速通过 GameSession 补充读取。
 
 ## 已知问题
 
@@ -214,7 +224,7 @@ MDL 设置中新增“弹药数字大小”滑动条：50%–150%，默认 100%�
 
 MDL3 作者：M!ni$try0fSc!eиce。请前往 [MDL3 官方发布页](https://ayakamods.com/mods/mdl3-preview-%E9%BA%A6%E5%BD%93%E5%8A%B33-%E9%A2%84%E8%A7%88%E7%89%88%EF%BC%81.5710/) 阅读安装说明及条款并下载依赖。本仓库和构建包不附带 MDL3、HD2 Data Hub 或 Chef 加载器。
 
-关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.19.zip` 并部署。12 月 11 日游戏版本启用 MDL3 dev70 和 HD2 Data Hub 0.7.5。部署后重启游戏，之后可通过 MDL 启停本模组。
+关闭游戏，停用旧版集成 HUD 和提供重复武器／载具界面的冲突模组，再用支持 MDL 的管理器导入 `IntegratedHUD-MDL-0.9.21.zip` 并部署。12 月 11 日游戏版本启用 MDL3 dev70 和 HD2 Data Hub 0.7.5。部署后重启游戏，之后可通过 MDL 启停本模组。
 
 HUD不覆盖游戏 boot，不调用 FFI，也不需要玩家安装 Python 或外部采样器。安装包不含准星数据修改任务或独立工具。
 
@@ -234,7 +244,7 @@ python tools/build.py --game-root "D:\steam\steamapps\common\Helldivers 2"
 
 ## 日志与目录
 
-模组日志存放在 `%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.19.log`。载具读取日志位于同目录的 `driver_hud_lua51.log`，`IHUD_TANK_SEATS` 记录坦克车体、座位占用掩码和本地座位。
+模组日志存放在 `%APPDATA%/Arrowhead/Helldivers2/IntegratedHUD-MDL-0.9.21.log`。载具读取日志位于同目录的 `driver_hud_lua51.log`，`IHUD_TANK_SEATS` 记录坦克车体、座位占用掩码和本地座位。
 
 载具日志：同目录的 `driver_hud_lua51.log`；旧 `IntegratedHUD-Narrow200-learned.txt` 仅读取模式值和射速设置，新版不再保存手持识别学习缓存。
 

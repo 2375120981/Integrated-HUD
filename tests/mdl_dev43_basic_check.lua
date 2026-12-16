@@ -62,6 +62,24 @@ assert(detail.read(4194505,1,identity)==nil,'ambiguous local carried weapons gue
 owned={201,203};detail.reset();assert(detail.read(4194505,2,identity).mode=='FLAK'and gone_type_reads==0,'gone object reached type/field reads')
 assert(#checked>0)
 do
+ local di2=env.require(B..'weapon_details').new(E)
+ local previous=types[201]
+ types[201]=assert(type_by_hash.a88284b9).name
+ local w={entity=4194510,slot='support',ammo_type='rounds',rounds=1}
+ local player={peer=identity.peer,weapon=w}
+ local function mode(at,value,expected)
+  fields[meta.roles.options.name]=value
+  local row=di2.read(w.entity,at,player)
+  assert(row and row.hash=='a88284b9' and row.mode==expected,'DI-2 mode mismatch at '..at)
+ end
+ fields[meta.roles.slot0.name]=0;fields[meta.roles.chamber.name]=false
+ mode(0,80,'GUIDED');mode(.2,84,'UNGUIDED');mode(.4,80,'GUIDED')
+ mode(.6,nil,nil);mode(.8,88,nil)
+ w.slot='primary';di2.reset();assert(not di2.read(w.entity,1,player),'DI-2 bound outside support')
+ fields[meta.roles.slot0.name]=5;fields[meta.roles.chamber.name]=true
+ fields[meta.roles.options.name]=84;types[201]=previous
+end
+do
  local saved_type=types[201]
  types[201]=assert(type_by_hash['9c2e7f43']).name
  owned={201}
@@ -294,6 +312,23 @@ for _,t in ipairs(text_items())do if t[1]=='750'then belt_number=true end;assert
 assert(belt_number,'direct backpack count not rendered')
 v={state='READY',entity=102,kind='ammo',ratio=.5,rounds=2,mags=4,mode='FLAK',rpm='600 RPM'}
 view.update(v,1,1);assert(count('triangle')>0 and count('text')==4 and count('image')==1)
+do
+ local function icon()
+  assert(count('image')==1)
+  for _,c in ipairs(canvases)do for _,item in ipairs(c.items)do
+   if item.kind=='image'then return item.args end
+  end end
+ end
+ local ref=icon()
+ for _,mode in ipairs({'GUIDED','UNGUIDED','GUIDED'})do
+  v.mode=mode;view.update(v,1,1)
+  local image=icon()
+  assert(image[1]==B..'img/'..mode:lower(),'DI-2 icon path')
+  for k=2,5 do assert(image[k]==ref[k],'DI-2 icon placement differs from FLAK')end
+ end
+ v.mode='';view.update(v,1,1);assert(count('image')==0,'stale guidance icon')
+ v.mode='FLAK';view.update(v,1,1)
+end
 local outer={}
 for _,c in ipairs(canvases)do if c.opts.layer==50 then for _,i in ipairs(c.items)do
  if i.kind=='triangle'and #outer<120 then outer[#outer+1]=i.args end
@@ -755,6 +790,6 @@ assert(panel_live and not shown_latency and shown_list and not blood_live,'publi
 menu.set('integrated_hud.booster_hud',false);mod.on_update(migrated,0.016)
 assert(not panel_live and not blood_live,'public master toggle ignored')
 mod.on_disable()
-return {localization_dynamic_callbacks_forced_languages_and_mdl_default=true,belt_grenade_three_rpm_settings_and_ambiguity=true,hub_captured_three_connected_weapons_false_feed_flag=true,hub_unsupported_input_diagnostics_and_pack_lease=true,hub_direct_backpack_feed_and_empty_count=true,mdl_unified_options_migration_and_live_poll=true,weapon_independent_inner_charge_without_numbers=true,weapon_ship_gate_and_scene_transition=true,booster_three_modes_and_panel_visibility=true,squad_boosters_incremental_native_index_and_cache=true,network_boosters_peer_join_no_native_scan=true,squad_boosters_peer_join_and_self=true,squad_boosters_native_images_and_empty_hex=true,squad_boosters_unknown_and_cleanup=true,squad_boosters_upper_left_anchor=true,hub_exact_weapon_no_firing_needed=true,hub_network_ids_separated=true,hub_backpack_fallback_no_double_count=true,hub_backpack_lease_warm_and_pickup_refresh=true,vehicle_hp_measured_center_and_75pct_size=true,hub_heat_magazine_switch=true,hub_backpack_reserve_passthrough=true,
+return {di2_mode_switch_and_icon_geometry=true,localization_dynamic_callbacks_forced_languages_and_mdl_default=true,belt_grenade_three_rpm_settings_and_ambiguity=true,hub_captured_three_connected_weapons_false_feed_flag=true,hub_unsupported_input_diagnostics_and_pack_lease=true,hub_direct_backpack_feed_and_empty_count=true,mdl_unified_options_migration_and_live_poll=true,weapon_independent_inner_charge_without_numbers=true,weapon_ship_gate_and_scene_transition=true,booster_three_modes_and_panel_visibility=true,squad_boosters_incremental_native_index_and_cache=true,network_boosters_peer_join_no_native_scan=true,squad_boosters_peer_join_and_self=true,squad_boosters_native_images_and_empty_hex=true,squad_boosters_unknown_and_cleanup=true,squad_boosters_upper_left_anchor=true,hub_exact_weapon_no_firing_needed=true,hub_network_ids_separated=true,hub_backpack_fallback_no_double_count=true,hub_backpack_lease_warm_and_pickup_refresh=true,vehicle_hp_measured_center_and_75pct_size=true,hub_heat_magazine_switch=true,hub_backpack_reserve_passthrough=true,
  hub_reload_keeps_current_ammo_visible=true,hub_respawn_and_disable_clear=true,mdl_native_text_and_images=true,mdl_weapon_fixed_anchor_scale=true,
  mdl_vehicle_adapter=true,mdl_ping_unicode_and_position=true,mdl_lifecycle_cleanup=true}

@@ -378,6 +378,53 @@ if result.set_views and CORE_SOURCE:find('update_hub_vehicle',1,true)then
  end
  motion=true
  env.update(.1);assert(not drawn(),'standing beside a vehicle enabled the HUD')
+ -- Supply FRV, 2026-12-16. No avatar spawn link, no direct seat reference.
+ -- The body has a separate spawn link. All passenger roles are 1.
+ do
+  local info,read= N.object_info,G.game_object_field
+  local lookups=0
+  N.object_info=function(t)
+   if t=='k891elc'then lookups=lookups+1;return info('vvhx8ga')end
+   return info(t)
+  end
+  G.game_object_field=function(s,id,name)
+   if id==10 then
+    if name=='pgqdzdb'then return 32767 end
+    if name=='isxcmda'then return 'isxcmda' end
+    if name=='network_mask'then return motion and 1 or 0 end
+   end
+   return read(s,id,name)
+  end
+  types[10]='k891elc';terminal=32767
+  frv.position={x=1.75,y=2,z=3.53};frv.health=2400
+  fields[100][24]=2400;fields[100][15]=127
+  spawn({entity_id=frv.entity,type=frv.type,network_id=100})
+  result.set_views(true,true,true,'bars')
+  for _,mask in ipairs({119,111,126,125,119})do
+   motion=false;role=mask==119 and 2 or 1;fields[100][15]=mask
+   env.VEHICLE_TEXT_TEST={}
+   for i=1,8 do env.update(.1)end
+   assert(drawn()and env.VEHICLE_TEXT_TEST['2400 / 2400'],'missing FRV health with k891elc mask '..mask)
+   assert(result.weapon_blocked()==(mask==119),'wrong FRV driver status for '..mask)
+   if mask==119 then
+    frv.health=2300;env.update(.1)
+    assert(env.VEHICLE_TEXT_TEST['2300 / 2400'],'FRV health did not refresh')
+    frv.health=2400
+   end
+   motion=true;role=0;fields[100][15]=127
+   env.update(.1);assert(not drawn(),'FRV bars remained after exit')
+  end
+  assert(lookups==1,'must use and cache the actual avatar schema')
+  types[10]='unknown';motion=false;role=2
+  for i=1,8 do env.update(.1)end
+  assert(not drawn(),'unknown avatar activated FRV proximity fallback')
+  types[10]='vvhx8ga';motion=true;role=0;terminal=nil
+  N.object_info,G.game_object_field=info,read
+  frv.health=1200;frv.position=pos;fields[100][24]=1200;fields[100][15]=119
+  result.set_views(true,true,true,'silhouette')
+  for i=1,8 do env.update(.1)end
+  measurements.frv_alternate_avatar_five_seat_entries=true
+ end
  motion=false;body_ref=100
  fields[100][64]={[28]=255,[55]=0}
  env.update(.1);assert(drawn()and result.weapon_blocked(),'Hub FRV and local driver did not bind')
