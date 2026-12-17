@@ -61,6 +61,68 @@ owned={201,202};types[202]=t.name;detail.reset()
 assert(detail.read(4194505,1,identity)==nil,'ambiguous local carried weapons guessed a mode')
 owned={201,203};detail.reset();assert(detail.read(4194505,2,identity).mode=='FLAK'and gone_type_reads==0,'gone object reached type/field reads')
 assert(#checked>0)
+-- Replay the belt remote snapshot through the real binding, reader and view.
+do
+ local saved_fields,saved_types,saved_owned=fields,types,owned
+ local remote=assert(type_by_hash['6b2c3bed'])
+ local weapon={entity=931,slot='slot_1c',category=5,ammo_type='rounds',
+  rounds=1,capacity=1,mags=0,backpack_fed=false}
+ local pack={entity=932,count=6,max=6}
+ local player={entity=10,peer=identity.peer,weapon=weapon,backpack=pack}
+ local previousHub=env.HD2Data
+ env.HD2Data={
+  version='0.7.5',ready=function()return true end,
+  mission=function()return {in_mission=true,epoch=1}end,
+  player_ammo=function()return player end,
+  backpacks=function()return {}end,
+ }
+ fields={}
+ for role,value in pairs({options=80,carry=0,owner=player.peer,floor=32767,
+  selected=0,slot0=0,slot1=0,chamber=false})do
+  fields[meta.roles[role].name]=value
+ end
+ types={[201]=remote.name,[202]=t.name}
+ owned={201,202}
+ local reader=env.require(B..'reader').new(E)
+ local view=env.require(B..'weapon_view').new(function()end)
+ local function checkRemote(now,mode,reserve)
+  local row=reader.read(now)
+  assert(row.hash==remote.id and row.mode==mode,'belt remote mode missing: '..mode)
+  assert(row.rounds==1 and row.mags==reserve,'wrong belt remote reserve')
+  view.update(row,1,1)
+  assert(count('image')==1 and text_items()[1][1]=='1 / '..reserve,'belt remote HUD count')
+  for _,canvas in ipairs(canvases)do
+   for _,item in ipairs(canvas.items)do
+    if item.kind=='image'then assert(item.args[1]==B..'img/'..mode:lower(),'wrong remote icon')end
+   end
+  end
+ end
+ checkRemote(0,'DEPLOY',6)
+ fields[meta.roles.options.name]=336
+ pack.count=4
+ checkRemote(.2,'DETONATE',4)
+ weapon.mags,weapon.mags_backpack=4,4
+ checkRemote(.4,'DETONATE',4)
+ weapon.mags,weapon.mags_backpack=0,nil
+ pack.count=0
+ checkRemote(.6,'DETONATE',0)
+ player.backpack=nil
+ checkRemote(.8,'DETONATE',0)
+ player.weapon={entity=940,slot='slot_1c',category=5}
+ assert(reader.read(1).state=='UNSUPPORTED AMMO','unrelated belt item got remote HUD')
+ player.weapon=weapon
+ player.backpack=pack
+ pack.count=6
+ checkRemote(1.2,'DETONATE',6)
+ reader.reset()
+ types[202]=remote.name
+ local ambiguous=reader.read(2)
+ assert(ambiguous.mode=='' and ambiguous.mags==0,'ambiguous belt match used backpack')
+ reader.shutdown()
+ view.shutdown()
+ env.HD2Data=previousHub
+ fields,types,owned=saved_fields,saved_types,saved_owned
+end
 do
  local di2=env.require(B..'weapon_details').new(E)
  local previous=types[201]
@@ -791,5 +853,6 @@ menu.set('integrated_hud.booster_hud',false);mod.on_update(migrated,0.016)
 assert(not panel_live and not blood_live,'public master toggle ignored')
 mod.on_disable()
 return {di2_mode_switch_and_icon_geometry=true,localization_dynamic_callbacks_forced_languages_and_mdl_default=true,belt_grenade_three_rpm_settings_and_ambiguity=true,hub_captured_three_connected_weapons_false_feed_flag=true,hub_unsupported_input_diagnostics_and_pack_lease=true,hub_direct_backpack_feed_and_empty_count=true,mdl_unified_options_migration_and_live_poll=true,weapon_independent_inner_charge_without_numbers=true,weapon_ship_gate_and_scene_transition=true,booster_three_modes_and_panel_visibility=true,squad_boosters_incremental_native_index_and_cache=true,network_boosters_peer_join_no_native_scan=true,squad_boosters_peer_join_and_self=true,squad_boosters_native_images_and_empty_hex=true,squad_boosters_unknown_and_cleanup=true,squad_boosters_upper_left_anchor=true,hub_exact_weapon_no_firing_needed=true,hub_network_ids_separated=true,hub_backpack_fallback_no_double_count=true,hub_backpack_lease_warm_and_pickup_refresh=true,vehicle_hp_measured_center_and_75pct_size=true,hub_heat_magazine_switch=true,hub_backpack_reserve_passthrough=true,
+ belt_remote_mode_icons_and_reserve=true,
  hub_reload_keeps_current_ammo_visible=true,hub_respawn_and_disable_clear=true,mdl_native_text_and_images=true,mdl_weapon_fixed_anchor_scale=true,
  mdl_vehicle_adapter=true,mdl_ping_unicode_and_position=true,mdl_lifecycle_cleanup=true}

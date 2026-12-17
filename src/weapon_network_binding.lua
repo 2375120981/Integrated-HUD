@@ -1,10 +1,12 @@
 -- Hub entity IDs are NOT GameSession object IDs. Resolve only local-owned,
 -- carried objects in the authoritative inventory slot. Never choose HUD ammo.
 local M={}
-local SLOT={primary=1,secondary=2,support=3}
+local SLOT={primary=1,secondary=2,support=3,slot_1c=5}
 -- Known loadout slots also cover weapons missing a learned slot seed.
 local OVERRIDE={cfaa9ddc=1,['9c06f074']=1,cd0e4b4a=1,['3244dc49']=1,['8fcdd35c']=1,['656d507b']=3,
- ['26acc614']=3,['314a1bf5']=3,['9c2e7f43']=3,b3246bb7=3}
+ ['26acc614']=3,['314a1bf5']=3,['9c2e7f43']=3,b3246bb7=3,
+ -- The C4 remote moved from support to the belt in the December inventory.
+ ['6b2c3bed']=SLOT.slot_1c}
 local UNDERBARREL={['3244dc49']='16425925',['8fcdd35c']='da0f356e',cd0e4b4a='2166c7a1'}
 local function call(f,...)if type(f)=='function'then local ok,a=pcall(f,...);if ok then return a end end end
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<1e9 end
@@ -19,7 +21,9 @@ end
 function M.new(E,data,valid,field,log)
  local G,N=E.GameSession or{},E.Network or{}
  local R={};local objects={};local ids={};local refresh=0;local hub_id=nil;local last_log=nil;local bound=nil
- local by_slot={{},{},{}};local by_hash={}
+ local by_slot={}
+ for _,slot in pairs(SLOT)do by_slot[slot]={} end
+ local by_hash={}
  for _,t in ipairs(data.types)do by_hash[t.id]=t end
  for _,t in ipairs(data.types)do
   local slot=OVERRIDE[t.id]or data.slots[t.id]
@@ -36,6 +40,11 @@ function M.new(E,data,valid,field,log)
   local w=type(me)=='table'and me.weapon
   local slot=type(w)=='table'and SLOT[w.slot]
   if not slot or w.entity~=entity then report('NO HUB SLOT',entity);return nil end
+  if slot==SLOT.slot_1c and (w.ammo_type~='rounds' or (w.category and w.category~=slot))then
+   bound=nil
+   report('UNSUPPORTED BELT ITEM',entity)
+   return nil
+  end
   if hub_id~=entity then hub_id=entity;refresh=0;bound=nil end
   local local_peer=call(N.peer_id)
   if not peer(local_peer)or peer(me.peer)~=peer(local_peer)then return nil end
@@ -53,7 +62,8 @@ function M.new(E,data,valid,field,log)
    for id in pairs(objects)do if not seen[id]then objects[id]=nil end end
    table.sort(next_ids,function(a,b)return a>b end);ids=next_ids
   end
-  if bound and(not bound.t.direct_feed or connected_held(w,me))and objects[bound.id]and call(G.game_object_exists,s,bound.id)==true
+  if bound and (OVERRIDE[bound.t.id]or data.slots[bound.t.id])==slot
+   and(not bound.t.direct_feed or connected_held(w,me))and objects[bound.id]and call(G.game_object_exists,s,bound.id)==true
    and call(G.game_object_is_type,s,bound.id,bound.t.name)==true then
    local carry=field(s,bound.id,bound.t,'carry');local owner=field(s,bound.id,bound.t,'owner')
    local floor=field(s,bound.id,bound.t,'floor')

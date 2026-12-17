@@ -39,7 +39,8 @@ function M.new(E,log)
   -- Keep the optional backpack lease warm before a support weapon gets its pack.
   -- This reads Hub snapshots only; no new GameSession/remote-object scan.
   local bp=type(me.backpack)=='table'and me.backpack or nil
-  local rows=(w.slot=='support'or w.backpack_fed==true or fed_entities[w.entity]or w.ammo_type==nil)and call(D.backpacks)or nil
+  local belt=w.slot=='slot_1c'
+  local rows=(belt or w.slot=='support'or w.backpack_fed==true or fed_entities[w.entity]or w.ammo_type==nil)and call(D.backpacks)or nil
   local deposit=nil;local ambiguous=false
   for _,p in pairs(type(rows)=='table'and rows or{})do
    if type(p)=='table'and p.is_local==true and type(p.peer)=='string'and type(me.peer)=='string'
@@ -83,7 +84,8 @@ function M.new(E,log)
    w=extra.underbarrel_ammo
   end
   v.reloading=type(w.reload)=='table'and w.reload.active==true or false
-  if extra and not extra.underbarrel_active and extra.backpack_fed==true then fed_entities[w.entity]=true end
+  local verifiedPack=extra and not extra.underbarrel_active and extra.backpack_fed==true
+  if verifiedPack and not belt then fed_entities[w.entity]=true end
   -- Captured connected weapons report backpack_fed=false: that flag cannot
   -- identify this path. Corroborate held identity with both Hub inventory views
   -- and require the current local deposit snapshot instead of a cached count.
@@ -111,7 +113,8 @@ function M.new(E,log)
    v.mags=finite(w.mags)and math.max(0,math.floor(w.mags+.5))or nil
   else v.state='UNSUPPORTED AMMO';return v end
   if extra then v.mode,v.rpm,v.safety=extra.mode or'',extra.rpm or'',extra.safety or'' end
-  if v.kind=='ammo'and not(extra and extra.underbarrel_active)and not v.backpack_direct and(w.backpack_fed==true or fed_entities[w.entity])and not finite(w.mags_backpack)then
+  local usePack=w.backpack_fed==true or verifiedPack or (not belt and fed_entities[w.entity])
+  if v.kind=='ammo'and not(extra and extra.underbarrel_active)and not v.backpack_direct and usePack and not finite(w.mags_backpack)then
    local count=bp and bp.count
    if not finite(count)and deposit then count=deposit.count end
    if finite(count)and count>=0 then v.mags=(v.mags or 0)+math.floor(count+.5)end
